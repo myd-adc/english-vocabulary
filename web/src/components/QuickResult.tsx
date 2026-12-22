@@ -1,59 +1,74 @@
 import { useState } from "react";
+import type { FormEvent } from "react";
 import type { Word } from "../api/types";
+import type { Add } from "../lib/adds";
 import { explanation, useExplainLang } from "../lib/explain";
 import { markerFor } from "../lib/marker";
 import { FALLBACK_TOPIC } from "../lib/words";
 import { Button } from "./Button";
 import { ErrorMsg } from "./ErrorMsg";
 import { Mark } from "./Mark";
-import type { QuickResultState } from "./quick";
+import { useEditSheet } from "./EditSheet";
+import { LinkButton } from "./LinkButton";
+import { useQuick } from "./quick";
 import styles from "./QuickResult.module.css";
 
-interface Props {
-  result: QuickResultState | null;
-  busy: boolean;
-  onManualSave: (translation: string) => void;
-  onEdit: (word: Word, focus?: "section") => void;
-  onDelete: () => void;
-}
-
 /** One dictionary entry, or the state of an add in progress. */
-export function QuickResult({ result, busy, onManualSave, onEdit, onDelete }: Props) {
+export function QuickResult({ add }: { add: Add }) {
   return (
-    <section className={styles.result} hidden={!result} aria-live="polite">
-      {result && <Body result={result} busy={busy} onManualSave={onManualSave} onEdit={onEdit} onDelete={onDelete} />}
+    <section className={styles.result}>
+      <Body add={add} />
     </section>
   );
 }
 
-function Body({ result, busy, onManualSave, onEdit, onDelete }: Props & { result: QuickResultState }) {
+function Body({ add }: { add: Add }) {
   const { lang: explainLang } = useExplainLang();
-  switch (result.status) {
+  const openEdit = useEditSheet();
+  const quick = useQuick();
+  switch (add.status) {
     case "pending":
       return (
         <>
-          <h3 className={styles.word}>
-            <Mark ink="zinc" lang="en">
-              {result.input}
-            </Mark>
-          </h3>
+          <PlainWord>{add.input}</PlainWord>
           <p className={`${styles.status} ${styles.pending}`}>Перекладаю…</p>
         </>
       );
     case "error":
-      return <ErrorMsg offlineAware>Не вдалося додати слово.</ErrorMsg>;
+      return (
+        <>
+          {add.stuck && <PlainWord>{add.input}</PlainWord>}
+          <ErrorMsg offlineAware>Не вдалося додати слово.</ErrorMsg>
+          {add.stuck && (
+            <div className={styles.actions}>
+              <Button variant="edit" onClick={() => quick.add(add.input)}>
+                Спробувати ще раз
+              </Button>
+              <DismissButton id={add.id} />
+            </div>
+          )}
+        </>
+      );
     case "not_english":
-      return <p className={styles.note}>Це не схоже на англійське слово.</p>;
+      return (
+        <>
+          {add.stuck && <PlainWord>{add.input}</PlainWord>}
+          <p className={styles.note}>Це не схоже на англійське слово.</p>
+          {add.stuck && <DismissButton id={add.id} />}
+        </>
+      );
     case "unavailable":
       return (
         <>
+          {add.stuck && <PlainWord>{add.input}</PlainWord>}
           <p className={styles.note}>Переклад зараз недоступний. Введіть переклад вручну.</p>
-          <ManualForm busy={busy} onSave={onManualSave} />
-          {result.error && <ErrorMsg>{result.error}</ErrorMsg>}
+          <ManualForm onSave={(translation) => quick.saveManual(add, translation)} />
+          {add.error && <ErrorMsg>{add.error}</ErrorMsg>}
+          {add.stuck && <DismissButton id={add.id} />}
         </>
       );
     default: {
-      const { word, input, status } = result;
+      const { word, input, status } = add;
       const topic = word.section || FALLBACK_TOPIC;
       const explain = explanation(word, explainLang);
       return (
@@ -69,15 +84,15 @@ function Body({ result, busy, onManualSave, onEdit, onDelete }: Props & { result
               {explain.text}
             </p>
           )}
-          {input && input.trim().toLowerCase() !== word.word.toLowerCase() && (
-            <p className={styles.note}>{`Ви ввели «${input.trim()}» → збережено «${word.word}»`}</p>
+          {input.toLowerCase() !== word.word.toLowerCase() && (
+            <p className={styles.note}>{`Ви ввели «${input}» → збережено «${word.word}»`}</p>
           )}
           <div className={styles.meta}>
             <button
               type="button"
               className={styles.chip}
               aria-label={`Тема: ${topic}. Змінити тему`}
-              onClick={() => onEdit(word, "section")}
+              onClick={() => openEdit(word, { focus: "section" })}
             >
               <span className={styles.dot} style={{ background: `var(--mk-${markerFor(topic)})` }} aria-hidden="true" />
               {topic}
@@ -85,34 +100,60 @@ function Body({ result, busy, onManualSave, onEdit, onDelete }: Props & { result
             <span className={styles.status}>{status === "exists" ? "Уже є у словнику" : "Збережено"}</span>
           </div>
           <div className={styles.actions}>
-            <Button variant="edit" onClick={() => onEdit(word)}>
+            <Button variant="edit" onClick={() => openEdit(word)}>
               Змінити
             </Button>
-            <Button variant="delete" onClick={onDelete}>
+            <Button variant="delete" onClick={() => void quick.remove(add)}>
               Видалити
             </Button>
           </div>
-          {result.error && <ErrorMsg>{result.error}</ErrorMsg>}
+          {add.error && <ErrorMsg>{add.error}</ErrorMsg>}
         </>
       );
     }
   }
 }
 
-function ManualForm({ busy, onSave }: { busy: boolean; onSave: (translation: string) => void }) {
+/** The typed word before (or without) an entry: a grey swipe. */
+function PlainWord({ children }: { children: string }) {
+  return (
+    <h3 className={styles.word}>
+      <Mark ink="zinc" lang="en">
+        {children}
+      </Mark>
+    </h3>
+  );
+}
+
+function DismissButton({ id }: { id: number }) {
+  const { dismiss } = useQuick();
+  return (
+    <LinkButton className={styles.dismiss} onClick={() => dismiss(id)}>
+      Прибрати
+    </LinkButton>
+  );
+}
+
+function ManualForm({ onSave }: { onSave: (translation: string) => Promise<void> }) {
   const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!draft.trim() || busy) return;
+    setBusy(true);
+    await onSave(draft.trim());
+    setBusy(false);
+  }
+
   return (
     <form
       className={styles.manualForm}
       noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave(draft);
-      }}
+      onSubmit={submit}
     >
       <input
         type="text"
-        id="manual-translation"
         className={styles.manualInput}
         placeholder="Переклад"
         aria-label="Переклад"

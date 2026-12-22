@@ -2,7 +2,7 @@
 // (reshuffled every round) until stopped. Practice only: never touches the SM-2 schedule.
 import type { Word } from "../api/types";
 import { canSpeak } from "./speech";
-import { shortMeaning, shuffle } from "./words";
+import { meanings, shortMeaning, shuffle } from "./words";
 
 const OPTION_COUNT = 4;
 
@@ -30,11 +30,16 @@ function kindsFor(): QuizKind[] {
   return kinds;
 }
 
+const allMeanings = (c: Word) => meanings(`${c.translation || ""}\n${c.main_translation || ""}`);
+
 function distractors(card: Word, kind: QuizKind, pool: Word[]): Word[] {
   const seen = new Set([optionLabel(kind, card).toLowerCase()]);
   const sim = (c: Word) => (c.part_of_speech && c.part_of_speech === card.part_of_speech ? 1 : 0);
+  const own = new Set(allMeanings(card));
   const candidates = shuffle(pool)
     .filter((c) => c.id !== card.id)
+    // A synonym would be a right answer too; when listening only the heard word is right.
+    .filter((c) => kind === "listen" || !allMeanings(c).some((m) => own.has(m)))
     .sort((a, b) => sim(b) - sim(a))
     .filter((c) => {
       const t = optionLabel(kind, c).toLowerCase();

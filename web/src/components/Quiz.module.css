@@ -36,6 +36,8 @@
 .no { color: var(--danger); }
 .english { font-size: var(--fs-3); font-weight: 500; color: var(--text-2); white-space: pre-line; }
 .explain { font-size: 1rem; line-height: 1.45; font-weight: 400; color: var(--text-2); }
-.actions { display: flex; gap: 0.5rem; width: 100%; margin-top: 0.75rem; }
+/* Always in reach of the thumb, however long the explanation above is */
+.actions { display: flex; gap: 0.5rem; position: sticky; bottom: 0; z-index: 5; margin: 0 -1.25rem; background: var(--bg);
+  padding: 0.75rem 1.25rem max(0.75rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--line-soft); }
 .actions > button { flex: 1; }
 .quiz .stop { align-self: center; color: var(--text-2); }

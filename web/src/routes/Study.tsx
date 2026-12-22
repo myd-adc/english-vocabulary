@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { getDue, getWords, reviewWord } from "../api/endpoints";
+import { getDue, getWords } from "../api/endpoints";
 import type { Word } from "../api/types";
 import { Button } from "../components/Button";
 import { Centered } from "../components/Centered";
 import { useEditSheet } from "../components/EditSheet";
-import { ErrorMsg } from "../components/ErrorMsg";
 import { Flashcard } from "../components/Flashcard";
 import { Header } from "../components/Header";
+import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { Quiz } from "../components/Quiz";
+import { useRatings, useUnsavedRatings } from "../components/ratings";
 import { Spinner } from "../components/Skeleton";
 import { readActivity, readDirection } from "../lib/settings";
 import { stopSpeaking } from "../lib/speech";
@@ -42,7 +43,9 @@ export function Study() {
   const [index, setIndex] = useState(0);
   const [reviewed, setReviewed] = useState(0);
   const [quizProgress, setQuizProgress] = useState("");
-  const rating = useRef(false);
+  const rated = useRef<Word | null>(null); // a second tap on the same card does nothing
+  const ratings = useRatings();
+  const unsaved = useUnsavedRatings();
 
   // Load the session (again on "Ще раз").
   useEffect(() => {
@@ -66,8 +69,12 @@ export function Study() {
             setPhase({ name: "quiz", cards: quizCards, deck: deck.words });
           }
         } else {
-          const due = shuffle(await getDue(direction, sections));
+          // Words rated a moment ago, or still waiting to be saved, are not due any more.
+          await Promise.race([ratings.flush(), new Promise((resolve) => setTimeout(resolve, 3000))]);
+          const waiting = new Set(ratings.pending().filter((r) => r.direction === direction).map((r) => r.id));
+          const due = shuffle((await getDue(direction, sections)).filter((w) => !waiting.has(w.id)));
           if (cancelled) return;
+          rated.current = null;
           setCards(due);
           setIndex(0);
           setReviewed(0);
@@ -86,15 +93,13 @@ export function Study() {
 
   const card = cards[index];
 
-  async function rate(quality: number) {
-    if (!card || rating.current) return;
-    rating.current = true;
-    try {
-      await reviewWord(card.id, quality, direction);
-    } catch {
-      // best effort: don't block studying on a network hiccup
-    }
-    rating.current = false;
+  // The next card comes at once; the rating is saved in the background and retried if that fails.
+  function rate(quality: number) {
+    if (!card || rated.current === card) return;
+    rated.current = card;
+    const due = direction === "reverse" ? card.reverse_next_review : card.next_review;
+    ratings.add({ id: card.id, quality, direction, due });
+    void ratings.flush();
     setReviewed((n) => n + 1);
     if (index + 1 >= cards.length) finishCards(reviewed + 1);
     else setIndex(index + 1);
@@ -130,7 +135,7 @@ export function Study() {
             Завантаження…
           </Centered>
         )}
-        {phase.name === "error" && <ErrorMsg offlineAware>Не вдалося завантажити слова.</ErrorMsg>}
+        {phase.name === "error" && <LoadError onRetry={() => setRun((r) => r + 1)} />}
         {phase.name === "empty" && (
           <Centered>
             <p>На сьогодні слів немає.</p>
@@ -144,6 +149,9 @@ export function Study() {
           <Centered>
             <h2>Сесію завершено</h2>
             <p>{phase.text}</p>
+            {unsaved > 0 && (
+              <p role="status">Ще не збережено оцінок: {unsaved}. Збережу, щойно з'явиться зв'язок.</p>
+            )}
             <Button onClick={() => setRun((r) => r + 1)}>Ще раз</Button>
             <Button variant="secondary" onClick={() => navigate("/")}>
               На головну

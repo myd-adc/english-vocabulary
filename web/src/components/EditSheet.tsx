@@ -5,9 +5,12 @@ import { createWord, defineWord, deleteWord, quickAdd, updateWord } from "../api
 import { useInvalidateWords, useSections } from "../api/hooks";
 import type { Word, WordFields } from "../api/types";
 import { useExplainLang } from "../lib/explain";
+import { wordChanges } from "../lib/wordChanges";
 import { FALLBACK_TOPIC } from "../lib/words";
 import { Button } from "./Button";
+import { LinkButton } from "./LinkButton";
 import { Mark } from "./Mark";
+import { useQuick } from "./quick";
 import { Field, Sheet, SheetActions, SheetError, SheetTitle } from "./Sheet";
 import styles from "./EditSheet.module.css";
 import sheetStyles from "./Sheet.module.css";
@@ -18,6 +21,7 @@ type Values = Record<FieldKey, string>;
 const FIELDS: { key: FieldKey; label: string; kind: "input" | "textarea"; placeholder?: string }[] = [
   { key: "word", label: "Слово (англійською)", kind: "input" },
   { key: "translation", label: "Переклад", kind: "textarea" },
+  { key: "section", label: "Тема", kind: "input" },
   { key: "main_translation", label: "Головне значення", kind: "input" },
   { key: "definition_uk", label: "Пояснення українською", kind: "textarea" },
   { key: "definition", label: "Пояснення англійською", kind: "textarea" },
@@ -26,8 +30,10 @@ const FIELDS: { key: FieldKey; label: string; kind: "input" | "textarea"; placeh
   { key: "example", label: "Приклад (англійською)", kind: "textarea" },
   { key: "example_translation", label: "Переклад прикладу", kind: "textarea" },
   { key: "notes", label: "Нотатки", kind: "textarea" },
-  { key: "section", label: "Тема", kind: "input" },
 ];
+
+/** Always on screen; the rest open with "Більше полів". */
+const MAIN_FIELDS: FieldKey[] = ["word", "translation", "section"];
 
 /** Only the explanation in the chosen language is shown; the other one is kept as it is. */
 const isExplainField = (key: FieldKey) => key === "definition" || key === "definition_uk";
@@ -64,12 +70,14 @@ export function EditSheetProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState<Session>({ id: 0, word: null, options: {} });
   const [values, setValues] = useState<Values>(EMPTY);
+  const [more, setMore] = useState(false);
   const [error, setError] = useState<{ message: string; n: number } | null>(null);
   const [defining, setDefining] = useState(false);
   const [saving, setSaving] = useState<string | null>(null); // label shown on the save button
   const refs = useRef<Partial<Record<FieldKey, HTMLInputElement | HTMLTextAreaElement | null>>>({});
   const errorRef = useRef<HTMLParagraphElement>(null);
   const invalidate = useInvalidateWords();
+  const { wordChanged } = useQuick();
   const sections = useSections().data ?? [];
   const { lang: explainLang } = useExplainLang();
   const explainField = explainLang === "uk" ? "definition_uk" : "definition";
@@ -81,6 +89,7 @@ export function EditSheetProvider({ children }: { children: ReactNode }) {
       else if (key === "section" && options.defaultSection !== FALLBACK_TOPIC) initial[key] = options.defaultSection ?? "";
     }
     setValues(initial);
+    setMore(false);
     setError(null);
     setSession((s) => ({ id: s.id + 1, word, options }));
     setOpen(true);
@@ -143,13 +152,18 @@ export function EditSheetProvider({ children }: { children: ReactNode }) {
     if (!body.word) return fail("Введіть слово.");
     if (!editing && !body.translation) return saveNewAuto(body);
     if (!body.translation) return fail("Введіть переклад.");
+    const changes = editing ? wordChanges(editing, { ...body, word: body.word, translation: body.translation }) : {};
+    if (editing && !Object.keys(changes).length) return close();
     setSaving("Збереження…");
     try {
       const saved = editing
-        ? await updateWord(editing.id, body)
+        ? await updateWord(editing.id, changes)
         : await createWord({ ...body, word: body.word, translation: body.translation });
       close();
-      if (editing) options.onSaved?.(saved);
+      if (editing) {
+        wordChanged(saved.id, saved);
+        options.onSaved?.(saved);
+      }
       await invalidate();
     } catch (err) {
       fail(err instanceof ApiError && err.status === 409 ? "Таке слово вже є." : "Не вдалося зберегти.");
@@ -163,6 +177,7 @@ export function EditSheetProvider({ children }: { children: ReactNode }) {
     setDefining(true);
     try {
       const w = await defineWord(editing.id, explainLang);
+      wordChanged(w.id, w);
       setValues((v) => ({ ...v, [explainField]: w[explainField] || "" }));
       setError(null);
       await invalidate();
@@ -181,11 +196,56 @@ export function EditSheetProvider({ children }: { children: ReactNode }) {
       return fail("Не вдалося видалити.");
     }
     close();
+    wordChanged(editing.id, null);
     options.onDeleted?.();
     await invalidate();
   }
 
   const topicOptions = useMemo(() => sections.map((s) => <option key={s.name} value={s.name} />), [sections]);
+
+  const shown = FIELDS.filter(({ key }) => !isExplainField(key) || key === explainField);
+  const extra = shown.filter(({ key }) => !MAIN_FIELDS.includes(key));
+  const main = shown.filter(({ key }) => MAIN_FIELDS.includes(key));
+  const filled = extra.filter(({ key }) => values[key].trim()).length;
+
+  function field({ key, label, kind, placeholder }: (typeof FIELDS)[number]) {
+    const id = `edit-${key}`;
+    const common = {
+      id,
+      value: values[key],
+      onChange: (e: { target: { value: string } }) => setValues((v) => ({ ...v, [key]: e.target.value })),
+      ref: (el: HTMLInputElement | HTMLTextAreaElement | null) => {
+        refs.current[key] = el;
+      },
+    };
+    return (
+      <Field key={key} label={label} htmlFor={id}>
+        {kind === "textarea" ? (
+          <textarea
+            {...common}
+            rows={2}
+            lang={key === "definition" ? "en" : key === "definition_uk" ? "uk" : undefined}
+            placeholder={key === "translation" && !editing ? "Залиште порожнім — перекладу автоматично" : undefined}
+          />
+        ) : (
+          <input
+            {...common}
+            type="text"
+            autoComplete="off"
+            autoCapitalize={key === "word" ? "off" : undefined}
+            placeholder={placeholder}
+            list={key === "section" ? "section-options" : undefined}
+          />
+        )}
+        {key === explainField && editing && !values[explainField].trim() && (
+          <Button variant="secondary" className={styles.define} onClick={define} disabled={defining} busy={defining}>
+            {defining ? "Пояснюю…" : explainLang === "uk" ? "Пояснити українською" : "Пояснити англійською"}
+          </Button>
+        )}
+        {key === "section" && <datalist id="section-options">{topicOptions}</datalist>}
+      </Field>
+    );
+  }
 
   return (
     <EditSheetContext.Provider value={openEdit}>
@@ -193,51 +253,18 @@ export function EditSheetProvider({ children }: { children: ReactNode }) {
       <Sheet open={open} onClose={close} titleId="edit-title">
         <SheetTitle id="edit-title">{editing ? "Редагувати слово" : "Нове слово"}</SheetTitle>
         <EntryPreview word={values.word} topic={values.section} translation={values.main_translation || values.translation} />
-        {FIELDS.filter(({ key }) => !isExplainField(key) || key === explainField).map(({ key, label, kind, placeholder }) => {
-          const id = `edit-${key}`;
-          const common = {
-            id,
-            value: values[key],
-            onChange: (e: { target: { value: string } }) => setValues((v) => ({ ...v, [key]: e.target.value })),
-            ref: (el: HTMLInputElement | HTMLTextAreaElement | null) => {
-              refs.current[key] = el;
-            },
-          };
-          return (
-            <Field key={key} label={label} htmlFor={id}>
-              {kind === "textarea" ? (
-                <textarea
-                  {...common}
-                  rows={2}
-                  lang={key === "definition" ? "en" : key === "definition_uk" ? "uk" : undefined}
-                  placeholder={key === "translation" && !editing ? "Залиште порожнім — перекладу автоматично" : undefined}
-                />
-              ) : (
-                <input
-                  {...common}
-                  type="text"
-                  autoComplete="off"
-                  autoCapitalize={key === "word" ? "off" : undefined}
-                  placeholder={placeholder}
-                  list={key === "section" ? "section-options" : undefined}
-                />
-              )}
-              {key === explainField && editing && !values[explainField].trim() && (
-                <Button variant="secondary" className={styles.define} onClick={define} disabled={defining} busy={defining}>
-                  {defining ? "Пояснюю…" : explainLang === "uk" ? "Пояснити українською" : "Пояснити англійською"}
-                </Button>
-              )}
-              {key === "section" && <datalist id="section-options">{topicOptions}</datalist>}
-            </Field>
-          );
-        })}
-        {error && <SheetError key={error.n} message={error.message} ref={errorRef} />}
-        <SheetActions onCancel={close} onSave={save} saveLabel={saving ?? "Зберегти"} saving={saving !== null} />
+        {main.map(field)}
+        <LinkButton className={styles.more} aria-expanded={more} onClick={() => setMore((m) => !m)}>
+          {more ? "Менше полів" : filled ? `Більше полів (заповнено: ${filled})` : "Більше полів"}
+        </LinkButton>
+        {more && extra.map(field)}
         {editing && (
           <Button variant="delete" className={styles.delete} onClick={remove}>
             Видалити слово
           </Button>
         )}
+        {error && <SheetError key={error.n} message={error.message} ref={errorRef} />}
+        <SheetActions onCancel={close} onSave={save} saveLabel={saving ?? "Зберегти"} saving={saving !== null} />
       </Sheet>
     </EditSheetContext.Provider>
   );

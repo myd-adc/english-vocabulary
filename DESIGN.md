@@ -27,6 +27,10 @@ Source of truth for values: `web/src/styles/tokens.css`. Product truth: `PRODUCT
 - Capture field: 2px ink outline, 16px radius, 20px input text, a 44px solid-ink `+` button inside; focus shows a 5px yellow marker ring.
 - Buttons: solid ink primary, 2px-ink outline secondary, danger outlined red; 44px minimum targets, 12px radius.
 - Chips: pill, surface-2 fill, a dot in the topic ink; the selected chip is solid ink.
+- Card faces: label, text and hint in one flow; the text is centred while it fits and scrolls from the top when long.
+- Main actions stay pinned: "Далі" in the quiz and the sheet buttons sit on an opaque bar at the bottom.
+- Edit sheet: word, translation and topic; everything else behind "Більше полів".
+- Home header: a search button opens all words with the field focused.
 - Lists sit on the sheet separated by hairlines; no cards-on-grey. Sheets and dialogs: 16px radius, grabber, the only shadows.
 
 ## Layout and navigation

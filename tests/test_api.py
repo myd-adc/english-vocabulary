@@ -317,3 +317,17 @@ def test_explain_language_setting(client, headers, bob_headers):
     assert client.get("/api/me", headers=bob_headers).json()["explain_lang"] == "uk"
     assert client.patch("/api/me", json={"explain_lang": "fr"}, headers=headers).status_code == 422
     assert client.patch("/api/me", json={"explain_lang": "en"}).status_code == 401
+
+
+def test_a_rating_sent_twice_counts_once(client, headers):
+    """The app resends a rating when it never saw the answer; `due` says which review it was for."""
+    wid = client.post("/api/vocabulary", json={"word": "a", "translation": "b"}, headers=headers).json()["id"]
+    url = f"/api/vocabulary/{wid}/review"
+    due = client.get("/api/vocabulary/due", headers=headers).json()[0]["next_review"]
+    first = client.patch(url, json={"quality": 4, "due": due}, headers=headers).json()
+    assert first["repetitions"] == 1
+    again = client.patch(url, json={"quality": 4, "due": due}, headers=headers)
+    assert again.status_code == 200 and again.json() == first
+    # the other direction has its own schedule
+    r = client.patch(f"{url}?direction=reverse", json={"quality": 4, "due": due}, headers=headers).json()
+    assert r["reverse_repetitions"] == 1

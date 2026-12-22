@@ -1,26 +1,20 @@
 // fetch wrapper: Supabase access token, JSON in/out, 401 anywhere -> back to the sign-in screen.
 import { currentAccessToken, signOut } from "../lib/auth";
+import { ApiError } from "./apiError";
+
+export { ApiError };
 
 const API_URL = "/api";
-
-export class ApiError extends Error {
-  readonly status: number;
-  /** Machine-readable reason from the server, e.g. "no_access" on a 403. */
-  readonly detail: string;
-  constructor(status: number, detail = "") {
-    super(`HTTP ${status}`);
-    this.status = status;
-    this.detail = detail;
-  }
-}
 
 interface RequestOptions {
   method?: string;
   body?: unknown;
+  /** Give up after this long (rejects with a TimeoutError). */
+  timeoutMs?: number;
 }
 
 /** Throws ApiError on a non-2xx response, TypeError when the network is down. */
-export async function request<T>(path: string, { method = "GET", body }: RequestOptions = {}): Promise<T> {
+export async function request<T>(path: string, { method = "GET", body, timeoutMs }: RequestOptions = {}): Promise<T> {
   const token = await currentAccessToken();
   const res = await fetch(`${API_URL}${path}`, {
     method,
@@ -29,6 +23,7 @@ export async function request<T>(path: string, { method = "GET", body }: Request
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
   });
   if (res.status === 401) void signOut();
   if (!res.ok) {

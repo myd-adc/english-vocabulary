@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 
@@ -14,10 +14,32 @@ const FAKE_STATE = FAKE
   ? ({ status: "in", session: { user: { id: "dev", email: "dev@example.com" } } } as unknown as AuthState)
   : null;
 
+// PASSWORD_RECOVERY fires once, possibly before React has drawn anything (it waits for the font),
+// so it is caught here, when the module loads, and not in the hook.
+let recovery = false;
+const recoveryListeners = new Set<() => void>();
+function setRecovery(value: boolean) {
+  recovery = value;
+  recoveryListeners.forEach((l) => l());
+}
+if (!FAKE) {
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === "PASSWORD_RECOVERY") setRecovery(true);
+    if (event === "SIGNED_OUT") setRecovery(false);
+  });
+}
+const subscribeRecovery = (listener: () => void) => {
+  recoveryListeners.add(listener);
+  return () => void recoveryListeners.delete(listener);
+};
+/** Did the person arrive by the password-reset link and not choose a new password yet? */
+export const isRecovery = () => recovery;
+const finishRecovery = () => setRecovery(false);
+
 /** Current Supabase session (supabase-js keeps it in localStorage and refreshes the token). */
 export function useAuth(): { state: AuthState; finishRecovery: () => void } {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const [recovery, setRecovery] = useState(false);
+  const recovering = useSyncExternalStore(subscribeRecovery, isRecovery);
 
   useEffect(() => {
     if (FAKE) return;
@@ -25,24 +47,18 @@ export function useAuth(): { state: AuthState; finishRecovery: () => void } {
     void supabase.auth.getSession().then(({ data }) => {
       if (alive) setSession((s) => (s === undefined ? data.session : s));
     });
-    const { data } = supabase.auth.onAuthStateChange((event, next) => {
-      if (event === "PASSWORD_RECOVERY") setRecovery(true);
-      if (event === "SIGNED_OUT") setRecovery(false);
-      setSession(next);
-    });
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
     return () => {
       alive = false;
       data.subscription.unsubscribe();
     };
   }, []);
 
-  const finishRecovery = useCallback(() => setRecovery(false), []);
-
   let state: AuthState;
   if (FAKE_STATE) state = FAKE_STATE;
   else if (session === undefined) state = { status: "loading" };
   else if (!session) state = { status: "out" };
-  else if (recovery) state = { status: "recovery" };
+  else if (recovering) state = { status: "recovery" };
   else state = { status: "in", session };
   return { state, finishRecovery };
 }

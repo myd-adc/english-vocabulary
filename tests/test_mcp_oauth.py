@@ -308,3 +308,27 @@ def test_add_words_breaker_trips_on_quick_add_failure(client, as_alice, monkeypa
     monkeypatch.setattr(translator, "translate", fake_translate)
     out = asyncio.run(mcp_tools.add_words([{"word": "u1"}, {"word": "u2"}, {"word": "u3"}]))
     assert calls == ["u1"] and "unavailable: u1, u2, u3" in out
+
+
+def test_auto_translated_words_keep_what_claude_sent(client, as_alice, monkeypatch):
+    import asyncio
+
+    from app import mcp_tools, translator, vocab
+    from app.translator import PosMeanings, Translation
+
+    monkeypatch.setattr(translator, "translate", lambda text, topics: Translation(
+        is_english=True, lemma=text, parts=[PosMeanings(pos="іменник", meanings=["квиток"])],
+        main="квиток", topic="Їжа", definition="from the model"))
+    vocab.add_word(ALICE["id"], {"word": "old", "translation": "старий", "section": "Дім"})
+    asyncio.run(mcp_tools.add_words([
+        {"word": "ticket", "example": "I bought a ticket.", "notes": "from a film", "definition": " "},
+        {"word": "fare", "section": "Гроші"},
+        {"word": "old", "notes": "must not overwrite"},
+    ], section_name="Подорожі"))
+    ticket = vocab.find_by_word(ALICE["id"], "ticket")
+    assert ticket["section"] == "Подорожі"
+    assert ticket["example"] == "I bought a ticket." and ticket["notes"] == "from a film"
+    assert ticket["main_translation"] == "квиток" and ticket["definition"] == "from the model"
+    assert vocab.find_by_word(ALICE["id"], "fare")["section"] == "Гроші"
+    old = vocab.find_by_word(ALICE["id"], "old")
+    assert old["section"] == "Дім" and old["notes"] is None

@@ -1,3 +1,4 @@
+import type { Rating } from "../lib/ratings";
 import { qs, request } from "./client";
 import type {
   BackfillResult,
@@ -51,8 +52,12 @@ export const defineWord = (id: number, lang: ExplainLang) =>
 
 export const deleteWord = (id: number) => request<void>(`/vocabulary/${id}`, { method: "DELETE" });
 
-export const reviewWord = (id: number, quality: number, direction: Direction) =>
-  request<Word>(`/vocabulary/${id}/review?direction=${direction}`, { method: "PATCH", body: { quality } });
+export const reviewWord = ({ id, quality, direction, due }: Rating) =>
+  request<Word>(`/vocabulary/${id}/review?direction=${direction}`, {
+    method: "PATCH",
+    body: { quality, due },
+    timeoutMs: 15_000,
+  });
 
 export const renameTopic = (name: string, next: string) =>
   request<{ updated: number }>(`/topics/${encodeURIComponent(name)}`, { method: "PATCH", body: { name: next } });

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { useWords } from "../api/hooks";
 import { Button } from "../components/Button";
 import { Centered } from "../components/Centered";
 import { useEditSheet } from "../components/EditSheet";
-import { ErrorMsg } from "../components/ErrorMsg";
 import { Header } from "../components/Header";
 import { Icon } from "../components/Icon";
+import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { RenameSheet } from "../components/RenameSheet";
 import { Skeleton } from "../components/Skeleton";
@@ -27,10 +27,12 @@ function Topic({ name }: { name: string }) {
   const navigate = useNavigate();
   const openEdit = useEditSheet();
   const isAll = !name;
+  // Opened with the search button on the home screen: ready to type, and back leads home.
+  const fromSearch = Boolean((useLocation().state as { search?: boolean } | null)?.search);
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [renaming, setRenaming] = useState(false);
-  const { data, isPending, isError } = useWords(name, q);
+  const { data, isPending, refetch } = useWords(name, q);
   const words = data?.words ?? [];
 
   useEffect(() => {
@@ -40,7 +42,7 @@ function Topic({ name }: { name: string }) {
 
   return (
     <Page>
-      <Header title={isAll ? "Усі слова" : name} back="/topics" />
+      <Header title={isAll ? "Усі слова" : name} back={fromSearch ? "/" : "/topics"} />
       <main className={styles.main}>
         {!isAll && (
           <div className={styles.actions}>
@@ -54,6 +56,7 @@ function Topic({ name }: { name: string }) {
         )}
         <TextInput
           type="search"
+          autoFocus={fromSearch}
           placeholder="Пошук"
           aria-label="Пошук"
           autoComplete="off"
@@ -63,14 +66,14 @@ function Topic({ name }: { name: string }) {
           onChange={(e) => setSearch(e.target.value)}
         />
         <p className={styles.count}>{!isPending && words.length > 0 && pluralWords(words.length)}</p>
-        {!isPending && !isError && words.length === 0 && (
+        {data && words.length === 0 && (
           <Centered>
             <p>Слів не знайдено.</p>
           </Centered>
         )}
         <div>
           {isPending && <Skeleton kind="row" count={6} />}
-          {isError && <ErrorMsg offlineAware>Не вдалося завантажити слова.</ErrorMsg>}
+          {!isPending && !data && <LoadError onRetry={() => void refetch()} />}
           {words.map((w) => (
             <WordRow key={w.id} word={w} onEdit={(word) => openEdit(word)} />
           ))}

@@ -6,6 +6,7 @@ import { Button } from "../components/Button";
 import { Centered } from "../components/Centered";
 import { Header } from "../components/Header";
 import { LinkButton } from "../components/LinkButton";
+import { LoadError } from "../components/LoadError";
 import { Mark } from "../components/Mark";
 import { Page } from "../components/Page";
 import { SectionTitle } from "../components/SectionTitle";
@@ -22,7 +23,7 @@ import styles from "./Review.module.css";
 export function Review() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { data, isPending } = useSections();
+  const { data, isPending, refetch } = useSections();
   const sections = data ?? [];
   const preselect = params.getAll("section");
   // null = "all topics" until the user changes the selection
@@ -90,7 +91,8 @@ export function Review() {
             );
           })}
         </div>
-        {!isPending && sections.length === 0 && <Centered>Слів ще немає.</Centered>}
+        {!isPending && !data && <LoadError onRetry={() => void refetch()} />}
+        {data?.length === 0 && <Centered>Слів ще немає.</Centered>}
 
         <section className={styles.settings}>
           <div className={styles.row}>

@@ -7,6 +7,14 @@ export const FALLBACK_TOPIC = "Без теми";
 export const shortMeaning = (c: Word): string =>
   c.main_translation || (c.translation || "").split("\n").find((l) => l.trim()) || "";
 
+/** "дієслово: бігти, керувати" lines -> ["бігти", "керувати"] */
+export const meanings = (text: string): string[] =>
+  text
+    .split("\n")
+    .flatMap((line) => line.slice(line.indexOf(":") + 1).split(","))
+    .map((m) => m.trim().toLowerCase())
+    .filter(Boolean);
+
 export function shuffle<T>(arr: readonly T[]): T[] {
   const a = arr.slice();
   for (let i = a.length - 1; i > 0; i--) {

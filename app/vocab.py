@@ -20,6 +20,7 @@ log = logging.getLogger(__name__)
 DIRECTIONS = ("forward", "reverse")  # forward = EN -> UA, reverse = UA -> EN
 MAX_BULK = 50
 FALLBACK_TOPIC = "Без теми"
+GENERAL_TOPIC = "Загальне"  # the model's own name for words with no subject area
 
 # A word counts as "difficult" when its ease factor sank below this value or it
 # has been forgotten (quality < 3) at least LAPSE_THRESHOLD times, in either direction.
@@ -363,9 +364,9 @@ def backfill_topics(user_id: str, limit: int = 200) -> dict:
     """Assign topics to words without one, one Claude call per word; stops when Claude is unavailable."""
     with connection() as conn:
         rows = conn.execute(
-            "SELECT id, word, translation FROM words WHERE user_id = %s AND section IS NULL "
-            "ORDER BY id LIMIT %s",
-            [user_id, limit],
+            "SELECT id, word, translation FROM words WHERE user_id = %s "
+            "AND (section IS NULL OR section = %s) ORDER BY id LIMIT %s",
+            [user_id, FALLBACK_TOPIC, limit],
         ).fetchall()
     updated = 0
     for row in rows:
@@ -373,15 +374,19 @@ def backfill_topics(user_id: str, limit: int = 200) -> dict:
             topic = translator.suggest_topic(row["word"], row["translation"], topic_names(user_id))
         except translator.TranslationUnavailable:
             break
+        topic = topic.strip()
+        if not topic or topic == FALLBACK_TOPIC:
+            topic = GENERAL_TOPIC  # otherwise the same word would come round again forever
         with connection() as conn:
             conn.execute(
                 "UPDATE words SET section = %s WHERE id = %s AND user_id = %s",
-                [topic.strip() or FALLBACK_TOPIC, row["id"], user_id],
+                [topic, row["id"], user_id],
             )
         updated += 1
     with connection() as conn:
         remaining = conn.execute(
-            "SELECT COUNT(*) AS n FROM words WHERE user_id = %s AND section IS NULL", [user_id]
+            "SELECT COUNT(*) AS n FROM words WHERE user_id = %s AND (section IS NULL OR section = %s)",
+            [user_id, FALLBACK_TOPIC],
         ).fetchone()["n"]
     return {"updated": updated, "remaining": remaining}
 
@@ -389,8 +394,13 @@ def backfill_topics(user_id: str, limit: int = 200) -> dict:
 # ── Review ────────────────────────────────────────────────────────────────────
 
 
-def review_word(user_id: str, word_id: int, quality: int, direction: str = "forward") -> dict | None:
-    """Apply an SM-2 review to one direction's schedule only. None if the id is unknown."""
+def review_word(user_id: str, word_id: int, quality: int, direction: str = "forward",
+                due: date | None = None) -> dict | None:
+    """Apply an SM-2 review to one direction's schedule only. None if the id is unknown.
+
+    `due` is the review date the card had when it was rated. If the word has moved on since, this
+    rating was already counted (the app resends when it never saw the answer): nothing changes.
+    """
     p = _prefix(direction)
     with connection() as conn:
         row = conn.execute(
@@ -398,6 +408,8 @@ def review_word(user_id: str, word_id: int, quality: int, direction: str = "forw
         ).fetchone()
         if row is None:
             return None
+        if due is not None and row[f"{p}next_review"] != due:
+            return _serialize(row)
         interval, ease, reps = apply_sm2(
             row[f"{p}interval"], row[f"{p}ease_factor"], row[f"{p}repetitions"], quality
         )

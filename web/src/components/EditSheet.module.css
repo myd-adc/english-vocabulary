@@ -1,2 +1,3 @@
+button.more { display: block; min-height: 44px; padding-inline: 0; margin-bottom: 0.5rem; }
 .delete { display: block; width: 100%; margin-top: 0.75rem; min-height: 52px; }
 .define { margin-top: 0.5rem; min-height: 44px; }

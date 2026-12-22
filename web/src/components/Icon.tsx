@@ -11,6 +11,12 @@ const PATHS = {
     </>
   ),
   "chevron-left": <path d="M14.5 5.5 8 12l6.5 6.5" />,
+  search: (
+    <>
+      <circle cx="10.75" cy="10.75" r="6.25" />
+      <path d="m15.5 15.5 4.5 4.5" />
+    </>
+  ),
   plus: <path d="M12 5v14M5 12h14" />,
   "chevron-right": <path d="M9.5 5.5 16 12l-6.5 6.5" />,
   words: (

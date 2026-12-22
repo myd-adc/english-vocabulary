@@ -150,7 +150,7 @@ def due_vocabulary(
 
 @protected.patch("/vocabulary/{word_id}/review", response_model=WordResponse)
 def review(word_id: int, payload: ReviewRequest, direction: Direction = Query("forward"), user: User = Depends(auth.require_auth)):
-    result = vocab.review_word(user.id, word_id, payload.quality, direction)
+    result = vocab.review_word(user.id, word_id, payload.quality, direction, due=payload.due)
     if result is None:
         raise HTTPException(status_code=404, detail="Word not found")
     return result

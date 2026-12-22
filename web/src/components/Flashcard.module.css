@@ -10,21 +10,23 @@
 .flipped .card { transform: rotateY(180deg); }
 .front, .back {
   position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
-  padding: 3rem 1.5rem 3rem; text-align: left; overflow-y: auto;
+  display: flex; flex-direction: column; align-items: flex-start;
+  padding: 1.125rem 1.5rem; text-align: left; overflow-y: auto;
+  touch-action: pan-y; /* the faces scroll, so the one on .scene does not reach them; needed for swipes */
   background: var(--surface); border: 2px solid var(--ink); border-radius: var(--radius-lg);
 }
 .back { transform: rotateY(180deg); }
 .wrap { transition: transform 0.2s ease, opacity 0.2s ease; }
 .wrap.dragging { transition: none; }
-.lang { position: absolute; top: 1.125rem; left: 1.5rem; font-size: var(--fs-1); font-weight: 600; color: var(--text-3); }
-.wordRow { display: flex; }
+/* Centred while it fits; a long entry starts at the top and scrolls */
+.body { margin: auto 0; padding: 0.625rem 0; width: 100%; }
+.lang { font-size: var(--fs-1); font-weight: 600; color: var(--text-3); }
 .word { font-size: var(--fs-6); font-weight: 800; line-height: 1.2; letter-spacing: -0.035em; overflow-wrap: anywhere; }
 /* In UA -> EN the prompt is the gloss */
 .word[lang="uk"] { font-weight: 700; font-size: var(--fs-5); line-height: 1.2; letter-spacing: -0.025em; }
 .ipa { font-size: var(--fs-3); color: var(--text-3); margin-top: 0.75rem; font-weight: 500; }
 .pos { font-size: var(--fs-2); color: var(--text-3); margin-top: 0.25rem; font-weight: 500; }
-.hint { position: absolute; bottom: 1.125rem; left: 1.5rem; font-size: var(--fs-1); color: var(--text-3); }
+.hint { font-size: var(--fs-1); color: var(--text-3); }
 .definition {
   white-space: pre-line; font-size: var(--fs-3); font-weight: 600; letter-spacing: -0.01em;
   line-height: 1.35; margin-bottom: 0.25rem; overflow-wrap: anywhere;

@@ -144,18 +144,20 @@ export function Quiz({ cards, pool, onProgress, onFinish }: Props) {
               </p>
             )}
             <ExampleBlock card={card} />
-            <div className={styles.actions}>
-              <Button variant="secondary" onClick={() => speakCard(card)}>
-                <Icon name="speaker" />
-                Прослухати
-              </Button>
-              <Button ref={nextRef} onClick={next}>
-                Далі
-              </Button>
-            </div>
           </>
         )}
       </div>
+      {picked !== null && (
+        <div className={styles.actions}>
+          <Button variant="secondary" onClick={() => speakCard(card)}>
+            <Icon name="speaker" />
+            Прослухати
+          </Button>
+          <Button ref={nextRef} onClick={next}>
+            Далі
+          </Button>
+        </div>
+      )}
 
       <LinkButton className={styles.stop} onClick={finish}>
         Завершити квіз

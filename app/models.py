@@ -1,5 +1,6 @@
 """Pydantic request/response models for the REST API."""
 
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -82,6 +83,9 @@ class WordListResponse(BaseModel):
 
 class ReviewRequest(BaseModel):
     quality: int = Field(ge=0, le=5, description="SM-2 quality: 0 Again, 3 Hard, 4 Good, 5 Easy")
+    due: date | None = Field(
+        None, description="The card's next review date when it was rated; a rating already counted is ignored"
+    )
 
 
 ExplainLang = Literal["uk", "en"]

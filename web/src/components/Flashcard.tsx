@@ -134,35 +134,37 @@ export function Flashcard({ card, direction, onRate, onEdit }: Props) {
           <div className={styles.card}>
             <div className={styles.front}>
               <div className={styles.lang}>{reverse ? "Українська" : "English"}</div>
-              <div className={styles.wordRow}>
+              <div className={styles.body}>
                 <div className={styles.word} lang={reverse ? "uk" : "en"}>
                   {reverse ? shortMeaning(card) : <Mark topic={card.section}>{card.word}</Mark>}
                 </div>
+                {(reverse ? card.part_of_speech : card.transcription) && (
+                  <div className={styles.ipa}>{reverse ? card.part_of_speech : card.transcription}</div>
+                )}
               </div>
-              {(reverse ? card.part_of_speech : card.transcription) && (
-                <div className={styles.ipa}>{reverse ? card.part_of_speech : card.transcription}</div>
-              )}
               <div className={styles.hint}>торкнись, щоб перевернути</div>
             </div>
             <div className={styles.back}>
               <div className={styles.lang}>{reverse ? "English" : "Українська"}</div>
-              {!reverse && (
-                <div className={styles.backWord} lang="en">
-                  <Mark topic={card.section}>{card.word}</Mark>
+              <div className={styles.body}>
+                {!reverse && (
+                  <div className={styles.backWord} lang="en">
+                    <Mark topic={card.section}>{card.word}</Mark>
+                  </div>
+                )}
+                <div className={styles.definition} lang={reverse ? "en" : "uk"}>
+                  {reverse ? <Mark topic={card.section}>{card.word}</Mark> : card.translation}
                 </div>
-              )}
-              <div className={styles.definition} lang={reverse ? "en" : "uk"}>
-                {reverse ? <Mark topic={card.section}>{card.word}</Mark> : card.translation}
+                {explain && (
+                  <div className={styles.explain} lang={explain.lang}>
+                    {explain.text}
+                  </div>
+                )}
+                {reverse && card.transcription && <div className={styles.ipa}>{card.transcription}</div>}
+                {!reverse && card.part_of_speech && <div className={styles.pos}>{card.part_of_speech}</div>}
+                <ExampleBlock card={card} />
+                {card.notes && <div className={styles.notes}>{card.notes}</div>}
               </div>
-              {explain && (
-                <div className={styles.explain} lang={explain.lang}>
-                  {explain.text}
-                </div>
-              )}
-              {reverse && card.transcription && <div className={styles.ipa}>{card.transcription}</div>}
-              {!reverse && card.part_of_speech && <div className={styles.pos}>{card.part_of_speech}</div>}
-              <ExampleBlock card={card} />
-              {card.notes && <div className={styles.notes}>{card.notes}</div>}
             </div>
           </div>
         </div>

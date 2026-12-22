@@ -131,6 +131,12 @@ async def add_words(words: list[WordInput], section_name: str | None = None) -> 
                 continue
             res = vocab.quick_add(uid, w["word"])
             if res["status"] == "created":
+                # What the caller sent wins over what the model wrote.
+                sent = {**w, "section": (w.get("section") or "").strip() or section_name}
+                extra = {f: sent[f] for f in vocab.CONTENT_FIELDS
+                         if f not in ("word", "translation") and (sent.get(f) or "").strip()}
+                if extra:
+                    vocab.update_word(uid, res["word"]["id"], extra)
                 saved.append(res["word"]["word"])
             elif res["status"] == "exists":
                 existing.append(res["word"]["word"])

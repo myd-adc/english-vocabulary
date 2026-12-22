@@ -146,4 +146,21 @@ def test_backfill_stops_on_unavailable(monkeypatch):
 
     monkeypatch.setattr(translator, "suggest_topic", fake)
     assert vocab.backfill_topics(U) == {"updated": 1, "remaining": 1}
-    assert vocab.find_by_word(U, "a")["section"] == vocab.FALLBACK_TOPIC
+    assert vocab.find_by_word(U, "a")["section"] == "Загальне"  # a blank answer must not come round again
+
+
+def test_backfill_includes_words_saved_without_a_topic_by_hand(monkeypatch):
+    vocab.add_word(U, {"word": "a", "translation": "а", "section": vocab.FALLBACK_TOPIC})
+    vocab.add_word(U, {"word": "b", "translation": "б"})
+    vocab.add_word(U, {"word": "c", "translation": "в", "section": "Дім"})
+    monkeypatch.setattr(translator, "suggest_topic", lambda w, t, ex: "Тема")
+    assert vocab.backfill_topics(U, limit=1) == {"updated": 1, "remaining": 1}
+    assert vocab.backfill_topics(U, limit=1) == {"updated": 1, "remaining": 0}
+    assert vocab.find_by_word(U, "c")["section"] == "Дім"
+
+
+def test_backfill_always_ends(monkeypatch):
+    """The app repeats the call while words remain, so the fallback topic itself is no answer."""
+    vocab.add_word(U, {"word": "a", "translation": "а"})
+    monkeypatch.setattr(translator, "suggest_topic", lambda w, t, ex: vocab.FALLBACK_TOPIC)
+    assert vocab.backfill_topics(U) == {"updated": 1, "remaining": 0}

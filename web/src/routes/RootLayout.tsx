@@ -8,6 +8,7 @@ import { Centered } from "../components/Centered";
 import { EditSheetProvider } from "../components/EditSheet";
 import { OfflineBanner } from "../components/OfflineBanner";
 import { QuickProvider } from "../components/quick";
+import { RatingsProvider } from "../components/ratings";
 import { AppShell } from "../components/TabBar";
 import { useAuth } from "../lib/auth";
 import { AuthScreen, SetPassword } from "./Auth";
@@ -46,13 +47,15 @@ function AllowedOnly({ email }: { email: string }) {
   const me = useMe();
   if (me.data) {
     return (
-      <QuickProvider>
-        <EditSheetProvider>
-          <AppShell>
-            <Outlet />
-          </AppShell>
-        </EditSheetProvider>
-      </QuickProvider>
+      <RatingsProvider userId={me.data.id}>
+        <QuickProvider>
+          <EditSheetProvider>
+            <AppShell>
+              <Outlet />
+            </AppShell>
+          </EditSheetProvider>
+        </QuickProvider>
+      </RatingsProvider>
     );
   }
   if (me.error instanceof ApiError && me.error.status === 403) {
