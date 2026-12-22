@@ -14,11 +14,14 @@ import { Page } from "../components/Page";
 import { useQuick } from "../components/quick";
 import { QuickAdd } from "../components/QuickAdd";
 import { Skeleton } from "../components/Skeleton";
+import { SortSelect } from "../components/SortSelect";
 import { WordRow } from "../components/WordRow";
 import { cx } from "../lib/cx";
 import { isUkrainian } from "../lib/lookup";
 import { markerFor } from "../lib/marker";
 import { pluralWords } from "../lib/plural";
+import { useSort } from "../lib/settings";
+import { sortWords } from "../lib/sort";
 import styles from "./Home.module.css";
 
 const SHOWN = 40;
@@ -53,7 +56,8 @@ export function Home() {
 
   // Topics, count and words arrive together: one skeleton until both have loaded, then everything at once.
   const loading = isPending || sectionsQuery.isPending;
-  const shown = words.slice(0, SHOWN);
+  const [sort, setSort] = useSort();
+  const shown = sortWords(words, sort).slice(0, SHOWN);
   // Data loaded earlier stays on screen when a later refresh fails.
   const failed = !loading && (!data || !sectionsQuery.data);
   const retry = () => {
@@ -104,7 +108,12 @@ export function Home() {
             ))}
           </div>
         )}
-        <section className={cx(styles.list, !loading && styles.ready)} aria-label="Нові слова" aria-busy={loading} hidden={looking}>
+        {!looking && !loading && words.length > 1 && (
+          <div className={styles.sort}>
+            <SortSelect value={sort} onChange={setSort} />
+          </div>
+        )}
+        <section className={cx(styles.list, !loading && styles.ready)} aria-label="Слова" aria-busy={loading} hidden={looking}>
           {loading && <Skeleton kind="row" count={6} />}
           {failed && <LoadError onRetry={retry} />}
           {!loading &&

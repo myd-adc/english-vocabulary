@@ -33,6 +33,7 @@ Source of truth for values: `web/src/styles/tokens.css`. Product truth: `PRODUCT
 - Home header: a search button opens all words with the field focused.
 - Adding a word from Теми or a topic: a `+` in the header; nothing floats over the rows.
 - Ukrainian in the capture field: its button becomes a magnifier and the lists give way to matches from the dictionary, then English options with a `+`.
+- Word lists: a quiet native select for the order (new, old, alphabet, hard), shared by all lists and kept on the device.
 - Result card: a close button in the top right corner.
 - Review setup: exercise, direction and audio first, topics below; the pinned start button says how many words wait.
 - Back (button or gesture) closes an open sheet before it leaves the screen.

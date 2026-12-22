@@ -10,9 +10,12 @@ import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { RenameSheet } from "../components/RenameSheet";
 import { Skeleton } from "../components/Skeleton";
+import { SortSelect } from "../components/SortSelect";
 import { TextInput } from "../components/TextInput";
 import { WordRow } from "../components/WordRow";
 import { pluralWords } from "../lib/plural";
+import { useSort } from "../lib/settings";
+import { sortWords } from "../lib/sort";
 import { FALLBACK_TOPIC } from "../lib/words";
 import styles from "./Topic.module.css";
 
@@ -33,7 +36,8 @@ function Topic({ name }: { name: string }) {
   const [q, setQ] = useState("");
   const [renaming, setRenaming] = useState(false);
   const { data, isPending, refetch } = useWords(name, q);
-  const words = data?.words ?? [];
+  const [sort, setSort] = useSort();
+  const words = sortWords(data?.words ?? [], sort);
 
   useEffect(() => {
     const t = setTimeout(() => setQ(search.trim()), 250);
@@ -69,7 +73,10 @@ function Topic({ name }: { name: string }) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <p className={styles.count}>{!isPending && words.length > 0 && pluralWords(words.length)}</p>
+        <div className={styles.bar}>
+          <p>{!isPending && words.length > 0 && pluralWords(words.length)}</p>
+          {words.length > 1 && <SortSelect value={sort} onChange={setSort} />}
+        </div>
         {data && words.length === 0 && (
           <Centered>
             <p>Слів не знайдено.</p>

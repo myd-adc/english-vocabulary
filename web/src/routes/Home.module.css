@@ -20,6 +20,7 @@
 .dot { width: 8px; height: 8px; border-radius: 50%; }
 .chip.on .dot { box-shadow: 0 0 0 1.5px var(--on-ink); }
 
+.sort { padding: 0 1.25rem; }
 .list { display: flex; flex-direction: column; }
 .list[hidden] { display: none; }
 .more {
