@@ -22,6 +22,8 @@ _jwks_lock = threading.Lock()
 
 # Users whose pre-account words were already claimed in this process (OWNER_EMAIL only).
 _claimed: set[str] = set()
+# user id -> email already written to the database by this process.
+_saved_emails: dict[str, str] = {}
 
 
 @dataclass(frozen=True)
@@ -74,7 +76,21 @@ def user_from_token(token: str) -> User:
         raise HTTPException(status_code=403, detail="no_access")
     user = User(id=str(claims["sub"]), email=email)
     _claim_legacy_words(user)
+    _save_email(user)
     return user
+
+
+def _save_email(user: User) -> None:
+    """Remember whose id this is: MCP tokens carry only the id, the allowlist holds emails."""
+    if _saved_emails.get(user.id) != user.email:
+        vocab.set_email(user.id, user.email)
+        _saved_emails[user.id] = user.email
+
+
+def still_allowed(user_id: str) -> bool:
+    """Is this person on the allowlist now? No for someone whose email is not known yet
+    (connected before emails were stored): opening the app once stores it."""
+    return vocab.get_email(user_id) in config.ALLOWED_EMAILS
 
 
 def _claim_legacy_words(user: User) -> None:

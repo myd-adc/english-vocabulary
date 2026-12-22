@@ -120,6 +120,8 @@ def init_db() -> None:
             "CREATE TABLE IF NOT EXISTS user_settings ("
             "user_id UUID PRIMARY KEY, explain_lang TEXT NOT NULL DEFAULT 'uk')"
         )
+        # Lets the MCP connector check the allowlist: its tokens know only the user id.
+        conn.execute("ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS email TEXT")
         # Accounts: every word belongs to a Supabase user (NULL = saved before accounts existed,
         # claimed by OWNER_EMAIL on their first request). Uniqueness is per person now.
         conn.execute("ALTER TABLE words ADD COLUMN IF NOT EXISTS user_id UUID")

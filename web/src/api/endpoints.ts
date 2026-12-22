@@ -16,6 +16,15 @@ export const getMe = () => request<Me>("/me");
 
 export const updateMe = (body: Pick<Me, "explain_lang">) => request<Me>("/me", { method: "PATCH", body });
 
+export interface ConnectDetails {
+  client_name: string | null;
+  redirect_host: string;
+}
+
+/** Who is asking for access to the dictionary. */
+export const getConnectDetails = (requestId: string) =>
+  request<ConnectDetails>(`/connect/${encodeURIComponent(requestId)}`);
+
 /** Finishes a Claude connector authorization for the signed-in person; returns where to send the browser. */
 export const connectClaude = (requestId: string) =>
   request<{ redirect_url: string }>("/connect", { method: "POST", body: { request: requestId } });

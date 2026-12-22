@@ -19,11 +19,13 @@ from mcp.server.auth.provider import (
     AuthorizationCode,
     AuthorizationParams,
     RefreshToken,
+    RegistrationError,
     construct_redirect_uri,
 )
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 from pydantic import AnyUrl
 
+from app import auth
 from app import oauth_store as store
 
 ACCESS_TOKEN_EXPIRY = 3600
@@ -31,7 +33,23 @@ REFRESH_TOKEN_EXPIRY = 30 * 24 * 3600
 AUTH_CODE_EXPIRY = 300
 PENDING_EXPIRY = 600
 
+# Where an authorization code may be sent: Claude itself, or a program on the person's own computer
+# (Claude Code). Anything else could hand the dictionary to a stranger, and a `javascript:` address
+# would even run on the /connect page.
+CLAUDE_HOSTS = frozenset({"claude.ai", "claude.com"})
+LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "[::1]"})
+
 _run = asyncio.to_thread
+
+
+def redirect_allowed(uri: AnyUrl) -> bool:
+    if uri.scheme == "https":
+        return uri.host in CLAUDE_HOSTS and uri.port == 443
+    return uri.scheme == "http" and uri.host in LOOPBACK_HOSTS
+
+
+def _redirects_allowed(client: OAuthClientInformationFull) -> bool:
+    return all(redirect_allowed(u) for u in client.redirect_uris or [])
 
 
 class UserAuthorizationCode(AuthorizationCode):
@@ -56,9 +74,13 @@ class VocabularyOAuthProvider:
         row = await _run(store.get_client, client_id)
         if row is None:
             return None
-        return OAuthClientInformationFull.model_validate_json(row["client_info_json"])
+        client = OAuthClientInformationFull.model_validate_json(row["client_info_json"])
+        # Clients registered before the redirect rule existed must not keep working.
+        return client if _redirects_allowed(client) else None
 
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
+        if not _redirects_allowed(client_info):
+            raise RegistrationError("invalid_redirect_uri", "Only Claude or a localhost address may connect")
         client_info.client_id = secrets.token_hex(16)
         client_info.client_secret = secrets.token_hex(32)
         client_info.client_id_issued_at = int(time.time())
@@ -79,6 +101,13 @@ class VocabularyOAuthProvider:
         self._pending_params[request_id] = (client, params, now)
         # The PWA's /connect page signs the person in and posts the request back to /api/connect.
         return f"{self.issuer_url}/connect?request={request_id}"
+
+    def peek_pending(self, request_id: str) -> tuple[OAuthClientInformationFull, AuthorizationParams] | None:
+        """Who is asking, without using the request up (None if unknown or expired)."""
+        entry = self._pending_params.get(request_id)
+        if entry is None or time.time() - entry[2] > PENDING_EXPIRY:
+            return None
+        return entry[0], entry[1]
 
     def take_pending(self, request_id: str) -> tuple[OAuthClientInformationFull, AuthorizationParams] | None:
         """Single use: returns and forgets a pending authorization (None if unknown or expired)."""
@@ -175,6 +204,8 @@ class VocabularyOAuthProvider:
             return None
         if row["client_id"] != client.client_id:
             return None
+        if not await _run(auth.still_allowed, row["user_id"]):
+            return None
         return UserRefreshToken(
             user_id=row["user_id"],
             token=row["token"],
@@ -203,6 +234,8 @@ class VocabularyOAuthProvider:
         except jwt.PyJWTError:
             return None
         if await _run(store.is_token_revoked, payload["jti"]):
+            return None
+        if not await _run(auth.still_allowed, payload["sub"]):  # removed from ALLOWED_EMAILS
             return None
         return AccessToken(
             token=token,

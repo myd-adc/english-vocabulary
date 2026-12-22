@@ -59,6 +59,7 @@ def clean_db(client):
         conn.execute("TRUNCATE words, user_settings RESTART IDENTITY")
         conn.execute("TRUNCATE oauth_auth_codes, oauth_refresh_tokens, oauth_revoked_tokens")
     auth._claimed.clear()
+    auth._saved_emails.clear()
 
 
 @pytest.fixture()

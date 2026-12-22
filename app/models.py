@@ -101,6 +101,11 @@ class ConnectRequest(BaseModel):
     request: str
 
 
+class ConnectDetails(BaseModel):
+    client_name: str | None = None
+    redirect_host: str
+
+
 class ConnectResponse(BaseModel):
     redirect_url: str
 

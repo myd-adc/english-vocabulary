@@ -483,3 +483,19 @@ def set_explain_lang(user_id: str, lang: str) -> str:
             [user_id, lang],
         )
     return lang
+
+
+def get_email(user_id: str) -> str | None:
+    """Email the person last signed in to the app with."""
+    with connection() as conn:
+        row = conn.execute("SELECT email FROM user_settings WHERE user_id = %s", [user_id]).fetchone()
+    return row["email"] if row else None
+
+
+def set_email(user_id: str, email: str) -> None:
+    with connection() as conn:
+        conn.execute(
+            "INSERT INTO user_settings (user_id, email) VALUES (%s, %s) "
+            "ON CONFLICT (user_id) DO UPDATE SET email = EXCLUDED.email",
+            [user_id, email],
+        )

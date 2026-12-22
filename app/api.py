@@ -7,6 +7,7 @@ from app.auth import User
 from app.models import (
     BulkCreate,
     BulkResponse,
+    ConnectDetails,
     ConnectRequest,
     ConnectResponse,
     Direction,
@@ -42,6 +43,16 @@ def me(user: User = Depends(auth.require_auth)):
 def update_me(payload: SettingsUpdate, user: User = Depends(auth.require_auth)):
     lang = vocab.set_explain_lang(user.id, payload.explain_lang)
     return {"id": user.id, "email": user.email, "explain_lang": lang}
+
+
+@protected.get("/connect/{request_id}", response_model=ConnectDetails)
+def connect_details(request_id: str):
+    """Who is asking for access, so the person can decide (see /connect in the PWA)."""
+    pending = mcp_tools.oauth_provider.peek_pending(request_id)
+    if pending is None:
+        raise HTTPException(status_code=404, detail="request_expired")
+    client, params = pending
+    return {"client_name": client.client_name, "redirect_host": params.redirect_uri.host}
 
 
 @protected.post("/connect", response_model=ConnectResponse)
