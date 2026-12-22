@@ -9,7 +9,9 @@ export const useMe = () => useQuery({ queryKey: meKey, queryFn: getMe, staleTime
 export const sectionsKey = ["sections"] as const;
 export const wordsKey = ["words"] as const;
 
-export const useSections = () => useQuery({ queryKey: sectionsKey, queryFn: getSections });
+/** Refreshed when the app comes back to the front: due counts change overnight. */
+export const useSections = () =>
+  useQuery({ queryKey: sectionsKey, queryFn: getSections, refetchOnWindowFocus: true });
 
 export const useWords = (section: string, q: string) =>
   useQuery({

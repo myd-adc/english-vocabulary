@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { ApiError } from "../api/client";
 import { renameTopic } from "../api/endpoints";
 import { useInvalidateWords, useSections } from "../api/hooks";
+import { leaveSheet } from "../lib/sheetHistory";
 import { Field, Sheet, SheetActions, SheetError, SheetHint, SheetTitle } from "./Sheet";
 
 interface Props {
@@ -44,6 +45,7 @@ export function RenameSheet({ open, name, onClose, onRenamed }: Props) {
       return setError(err instanceof ApiError && err.status === 404 ? "Такої теми вже немає." : "Не вдалося перейменувати.");
     }
     setSaving(false);
+    await leaveSheet(); // the new address must replace the topic, not the sheet's step
     onClose();
     onRenamed(next);
     await invalidate();

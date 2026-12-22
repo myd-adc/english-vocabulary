@@ -31,6 +31,10 @@ Source of truth for values: `web/src/styles/tokens.css`. Product truth: `PRODUCT
 - Main actions stay pinned: "Далі" in the quiz and the sheet buttons sit on an opaque bar at the bottom.
 - Edit sheet: word, translation and topic; everything else behind "Більше полів".
 - Home header: a search button opens all words with the field focused.
+- Adding a word from Теми or a topic: a `+` in the header; nothing floats over the rows.
+- Result card: a close button in the top right corner.
+- Review setup: exercise, direction and audio first, topics below; the pinned start button says how many words wait.
+- Back (button or gesture) closes an open sheet before it leaves the screen.
 - Lists sit on the sheet separated by hairlines; no cards-on-grey. Sheets and dialogs: 16px radius, grabber, the only shadows.
 
 ## Layout and navigation

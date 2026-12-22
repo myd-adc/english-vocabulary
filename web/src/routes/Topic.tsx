@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { useWords } from "../api/hooks";
-import { Button } from "../components/Button";
+import { Button, IconButton } from "../components/Button";
 import { Centered } from "../components/Centered";
 import { useEditSheet } from "../components/EditSheet";
 import { Header } from "../components/Header";
@@ -42,7 +42,11 @@ function Topic({ name }: { name: string }) {
 
   return (
     <Page>
-      <Header title={isAll ? "Усі слова" : name} back={fromSearch ? "/" : "/topics"} />
+      <Header title={isAll ? "Усі слова" : name} back={fromSearch ? "/" : "/topics"}>
+        <IconButton aria-label="Додати слово" onClick={() => openEdit(null, { defaultSection: name })}>
+          <Icon name="plus" size={26} />
+        </IconButton>
+      </Header>
       <main className={styles.main}>
         {!isAll && (
           <div className={styles.actions}>
@@ -79,9 +83,6 @@ function Topic({ name }: { name: string }) {
           ))}
         </div>
       </main>
-      <button type="button" className={styles.fab} aria-label="Додати слово" onClick={() => openEdit(null, { defaultSection: name })}>
-        <Icon name="plus" size={26} />
-      </button>
       {!isAll && (
         <RenameSheet
           open={renaming}

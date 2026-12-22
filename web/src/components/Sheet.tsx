@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { cx } from "../lib/cx";
+import { holdBack } from "../lib/sheetHistory";
 import { Button } from "./Button";
 import styles from "./Sheet.module.css";
 
@@ -42,6 +43,12 @@ export function Sheet({ open, onClose, titleId, onSubmit, children }: SheetProps
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
+
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+  useEffect(() => (open ? holdBack(() => closeRef.current()) : undefined), [open]);
 
   const content = (
     <>

@@ -1,4 +1,5 @@
 import { useSections } from "../api/hooks";
+import { IconButton } from "../components/Button";
 import { useEditSheet } from "../components/EditSheet";
 import { Header } from "../components/Header";
 import { Icon } from "../components/Icon";
@@ -16,13 +17,13 @@ export function Topics() {
     <Page>
       <Header title="Теми" home>
         {count > 0 && <span className={styles.count}>{plural(count, "тема", "теми", "тем")}</span>}
+        <IconButton className={styles.add} aria-label="Додати слово" onClick={() => openEdit(null)}>
+          <Icon name="plus" size={26} />
+        </IconButton>
       </Header>
       <main className={styles.main}>
         <TopicTiles />
       </main>
-      <button type="button" className={styles.fab} aria-label="Додати слово" onClick={() => openEdit(null)}>
-        <Icon name="plus" size={26} />
-      </button>
     </Page>
   );
 }

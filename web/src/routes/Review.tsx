@@ -15,11 +15,12 @@ import { Skeleton } from "../components/Skeleton";
 import { Switch } from "../components/Switch";
 import { cx } from "../lib/cx";
 import { pluralWords } from "../lib/plural";
+import { sessionSize, startLabel } from "../lib/session";
 import { useActivity, useDirection } from "../lib/settings";
 import { getAutoplay, setAutoplay, useVoiceVersion, voiceProblem } from "../lib/speech";
 import styles from "./Review.module.css";
 
-/** Pick topics, exercise, direction and audio, then start a session at /study. */
+/** Pick exercise, direction, audio and topics, then start a session at /study. */
 export function Review() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -36,7 +37,8 @@ export function Review() {
 
   const selected = chosen ?? new Set(sections.map((s) => s.name));
   const all = sections.length > 0 && sections.every((s) => selected.has(s.name));
-  const anySelected = sections.some((s) => selected.has(s.name));
+  const picked = sections.filter((s) => selected.has(s.name));
+  const canStart = sessionSize(picked, activity, direction) > 0;
 
   const toggle = (name: string) => {
     const next = new Set(selected);
@@ -46,7 +48,7 @@ export function Review() {
   };
 
   function start() {
-    const names = sections.map((s) => s.name).filter((n) => selected.has(n));
+    const names = picked.map((s) => s.name);
     navigate(`/study${qs({ section: names.length === sections.length ? [] : names })}`);
   }
 
@@ -54,46 +56,6 @@ export function Review() {
     <Page>
       <Header title="Повторення" home />
       <main className={styles.main}>
-        <div className={styles.head}>
-          <SectionTitle as="h3" id="review-topics-title" className={styles.title}>
-            Теми
-          </SectionTitle>
-          {sections.length >= 2 && (
-            <LinkButton
-              className={styles.link}
-              onClick={() => setChosen(new Set(all ? [] : sections.map((s) => s.name)))}
-            >
-              {all ? "Зняти всі" : "Вибрати всі"}
-            </LinkButton>
-          )}
-        </div>
-        <div role="group" aria-labelledby="review-topics-title">
-          {isPending && <Skeleton kind="row" count={4} />}
-          {sections.map((s) => {
-            const due = direction === "reverse" ? s.due_reverse : s.due;
-            return (
-              <label key={s.name} className={styles.check}>
-                <input
-                  type="checkbox"
-                  className={styles.box}
-                  checked={selected.has(s.name)}
-                  onChange={() => toggle(s.name)}
-                />
-                <span className={styles.text}>
-                  <span className={styles.name}>
-                    <Mark topic={s.name}>{s.name}</Mark>
-                  </span>
-                  <span className={styles.sub}>
-                    {due ? `${pluralWords(s.words)}, до повторення ${due}` : pluralWords(s.words)}
-                  </span>
-                </span>
-              </label>
-            );
-          })}
-        </div>
-        {!isPending && !data && <LoadError onRetry={() => void refetch()} />}
-        {data?.length === 0 && <Centered>Слів ще немає.</Centered>}
-
         <section className={styles.settings}>
           <div className={styles.row}>
             <span className={styles.label} id="activity-label">Вправа</span>
@@ -139,10 +101,49 @@ export function Review() {
             />
           </div>
         </section>
+        <div className={styles.head}>
+          <SectionTitle as="h3" id="review-topics-title" className={styles.title}>
+            Теми
+          </SectionTitle>
+          {sections.length >= 2 && (
+            <LinkButton
+              className={styles.link}
+              onClick={() => setChosen(new Set(all ? [] : sections.map((s) => s.name)))}
+            >
+              {all ? "Зняти всі" : "Вибрати всі"}
+            </LinkButton>
+          )}
+        </div>
+        <div role="group" aria-labelledby="review-topics-title">
+          {isPending && <Skeleton kind="row" count={4} />}
+          {sections.map((s) => {
+            const due = direction === "reverse" ? s.due_reverse : s.due;
+            return (
+              <label key={s.name} className={styles.check}>
+                <input
+                  type="checkbox"
+                  className={styles.box}
+                  checked={selected.has(s.name)}
+                  onChange={() => toggle(s.name)}
+                />
+                <span className={styles.text}>
+                  <span className={styles.name}>
+                    <Mark topic={s.name}>{s.name}</Mark>
+                  </span>
+                  <span className={styles.sub}>
+                    {due ? `${pluralWords(s.words)}, до повторення ${due}` : pluralWords(s.words)}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+        {!isPending && !data && <LoadError onRetry={() => void refetch()} />}
+        {data?.length === 0 && <Centered>Слів ще немає.</Centered>}
       </main>
       <div className={styles.bar}>
-        <Button disabled={!anySelected} onClick={start}>
-          Почати
+        <Button disabled={!canStart} onClick={start}>
+          {startLabel(picked, activity, direction)}
         </Button>
       </div>
     </Page>

@@ -17,6 +17,7 @@ const PATHS = {
       <path d="m15.5 15.5 4.5 4.5" />
     </>
   ),
+  close: <path d="m6.5 6.5 11 11M17.5 6.5l-11 11" />,
   plus: <path d="M12 5v14M5 12h14" />,
   "chevron-right": <path d="M9.5 5.5 16 12l-6.5 6.5" />,
   words: (

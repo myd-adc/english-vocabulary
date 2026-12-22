@@ -5,19 +5,25 @@ import type { Add } from "../lib/adds";
 import { explanation, useExplainLang } from "../lib/explain";
 import { markerFor } from "../lib/marker";
 import { FALLBACK_TOPIC } from "../lib/words";
-import { Button } from "./Button";
+import { Button, IconButton } from "./Button";
 import { ErrorMsg } from "./ErrorMsg";
+import { Icon } from "./Icon";
 import { Mark } from "./Mark";
 import { useEditSheet } from "./EditSheet";
-import { LinkButton } from "./LinkButton";
 import { useQuick } from "./quick";
 import styles from "./QuickResult.module.css";
 
 /** One dictionary entry, or the state of an add in progress. */
 export function QuickResult({ add }: { add: Add }) {
+  const { dismiss } = useQuick();
   return (
     <section className={styles.result}>
       <Body add={add} />
+      {add.status !== "pending" && (
+        <IconButton className={styles.close} aria-label="Прибрати" onClick={() => dismiss(add.id)}>
+          <Icon name="close" size={20} />
+        </IconButton>
+      )}
     </section>
   );
 }
@@ -44,7 +50,6 @@ function Body({ add }: { add: Add }) {
               <Button variant="edit" onClick={() => quick.add(add.input)}>
                 Спробувати ще раз
               </Button>
-              <DismissButton id={add.id} />
             </div>
           )}
         </>
@@ -54,7 +59,6 @@ function Body({ add }: { add: Add }) {
         <>
           {add.stuck && <PlainWord>{add.input}</PlainWord>}
           <p className={styles.note}>Це не схоже на англійське слово.</p>
-          {add.stuck && <DismissButton id={add.id} />}
         </>
       );
     case "unavailable":
@@ -64,7 +68,6 @@ function Body({ add }: { add: Add }) {
           <p className={styles.note}>Переклад зараз недоступний. Введіть переклад вручну.</p>
           <ManualForm onSave={(translation) => quick.saveManual(add, translation)} />
           {add.error && <ErrorMsg>{add.error}</ErrorMsg>}
-          {add.stuck && <DismissButton id={add.id} />}
         </>
       );
     default: {
@@ -122,15 +125,6 @@ function PlainWord({ children }: { children: string }) {
         {children}
       </Mark>
     </h3>
-  );
-}
-
-function DismissButton({ id }: { id: number }) {
-  const { dismiss } = useQuick();
-  return (
-    <LinkButton className={styles.dismiss} onClick={() => dismiss(id)}>
-      Прибрати
-    </LinkButton>
   );
 }
 
