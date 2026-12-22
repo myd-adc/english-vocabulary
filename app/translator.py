@@ -77,6 +77,17 @@ The existing topics are given in the user message."""
 
 MAX_DEFINITION = 300
 
+MAX_OPTIONS = 4
+
+ENGLISH_SYSTEM = f"""You are a Ukrainian to English dictionary for a vocabulary-learning app. You get a \
+Ukrainian word or phrase; fix obvious typos. Reply with 1 to {MAX_OPTIONS} common English equivalents a \
+learner should know, the most common first, covering the different senses of the Ukrainian word.
+word: the English word or phrase in its dictionary base form, lowercase except proper nouns, without \
+articles or "to".
+note: 2-6 words in natural Ukrainian that tell this option apart from the others (its sense or usage); \
+never Russian words or russianisms.
+Reply with an empty list if the input has no meaning."""
+
 DEFINE_SYSTEM = """You write learner's-dictionary definitions (Oxford Learner's / Cambridge style) \
 for a vocabulary-learning app. You get an English word or phrase and its Ukrainian translation, \
 which shows the intended sense. Reply with one short sentence in simple English, at most 20 words, \
@@ -118,6 +129,15 @@ class Translation(BaseModel):
     topic: str
     definition: str = ""
     definition_uk: str = ""
+
+
+class EnglishOption(BaseModel):
+    word: str
+    note: str = ""
+
+
+class EnglishOptions(BaseModel):
+    options: list[EnglishOption]
 
 
 class TopicOnly(BaseModel):
@@ -258,6 +278,17 @@ def translate(text: str, existing_topics: list[str]) -> Translation:
     t.definition = tidy_definition(t.definition)
     t.definition_uk = tidy_definition(t.definition_uk)
     return t
+
+
+def english_options(text: str) -> list[EnglishOption]:
+    """English words for a Ukrainian word or phrase, the most common first. Nothing is saved."""
+    out = _parse(ENGLISH_SYSTEM, f"Ukrainian word or phrase: {text}", EnglishOptions)
+    options: dict[str, EnglishOption] = {}
+    for o in out.options:
+        word = o.word.strip()[:MAX_LEMMA]
+        if word and not re.search("[а-яіїєґ]", word.lower()):
+            options.setdefault(word.lower(), EnglishOption(word=word, note=tidy_definition(o.note)))
+    return list(options.values())[:MAX_OPTIONS]
 
 
 def format_parts(parts: list[PosMeanings]) -> str:

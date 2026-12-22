@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getMe, getSections, getWords } from "./endpoints";
+import { getEnglish, getMe, getSections, getWords } from "./endpoints";
 
 export const meKey = ["me"] as const;
 
@@ -13,11 +13,16 @@ export const wordsKey = ["words"] as const;
 export const useSections = () =>
   useQuery({ queryKey: sectionsKey, queryFn: getSections, refetchOnWindowFocus: true });
 
-export const useWords = (section: string, q: string) =>
+export const useWords = (section: string, q: string, enabled = true) =>
   useQuery({
     queryKey: [...wordsKey, { section, q }],
     queryFn: () => getWords({ section: section ? [section] : undefined, q }),
+    enabled,
   });
+
+/** English words for `text`; asks only once it is set. */
+export const useEnglish = (text: string) =>
+  useQuery({ queryKey: ["english", text], queryFn: () => getEnglish(text), enabled: text !== "", staleTime: Infinity });
 
 /** After any change to words: refetch tiles, counts and whatever list is on screen. */
 export function useInvalidateWords() {

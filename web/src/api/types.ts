@@ -75,6 +75,12 @@ export interface QuickAddResult {
   word: Word | null;
 }
 
+/** An English word for a Ukrainian one; `note` tells the options apart. */
+export interface EnglishOption {
+  word: string;
+  note: string;
+}
+
 export interface BackfillResult {
   updated: number;
   remaining: number;

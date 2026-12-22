@@ -5,6 +5,8 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
 from app import auth, mcp_tools, translator, vocab
 from app.auth import User
 from app.models import (
+    EnglishOptionResponse,
+    EnglishRequest,
     BulkCreate,
     BulkResponse,
     ConnectDetails,
@@ -105,6 +107,15 @@ def quick_add(payload: QuickAddRequest, user: User = Depends(auth.require_auth))
         return vocab.quick_add(user.id, payload.text)
     except vocab.ValidationError as err:
         raise _bad_request(err) from err
+
+
+@protected.post("/vocabulary/english", response_model=list[EnglishOptionResponse])
+def english_options(payload: EnglishRequest, user: User = Depends(auth.require_auth)):
+    """English words for a Ukrainian one; saves nothing."""
+    try:
+        return [o.model_dump() for o in translator.english_options(payload.text)]
+    except translator.TranslationUnavailable as err:
+        raise HTTPException(status_code=503, detail="Переклад зараз недоступний, спробуйте пізніше") from err
 
 
 @protected.patch("/topics/{name}")

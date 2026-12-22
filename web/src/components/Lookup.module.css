@@ -1,0 +1,20 @@
+/* Ukrainian typed into the capture field: rows on the sheet, like every other list */
+.lookup { display: flex; flex-direction: column; gap: 1.25rem; padding: 0.75rem 0 2rem; }
+.title { padding: 0 1.25rem; }
+.note { padding: 0.25rem 1.25rem 0; font-size: 0.9375rem; color: var(--text-2); }
+.note:empty { padding: 0; }
+.ask { margin: 0 1.25rem; }
+.failed { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; padding: 0 1.25rem; }
+.option {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 64px; padding: 12px 1.25rem;
+  text-align: left; color: var(--text); background: none; border: none; border-bottom: 1px solid var(--line-soft);
+  cursor: pointer;
+}
+.option:active { background: var(--surface-2); }
+.text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.word { font-size: var(--fs-3); font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; overflow-wrap: anywhere; }
+.gloss { font-size: 15px; line-height: 1.35; color: var(--text-2); }
+
+@media (min-width: 900px) {
+  .option:hover { background: var(--surface-2); }
+}

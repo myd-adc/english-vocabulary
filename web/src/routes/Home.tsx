@@ -6,14 +6,17 @@ import { Centered } from "../components/Centered";
 import { useEditSheet } from "../components/EditSheet";
 import { Header } from "../components/Header";
 import { Icon } from "../components/Icon";
+import { Lookup } from "../components/Lookup";
 import { LoadError } from "../components/LoadError";
 import { Mark } from "../components/Mark";
 import { Menu } from "../components/Menu";
 import { Page } from "../components/Page";
+import { useQuick } from "../components/quick";
 import { QuickAdd } from "../components/QuickAdd";
 import { Skeleton } from "../components/Skeleton";
 import { WordRow } from "../components/WordRow";
 import { cx } from "../lib/cx";
+import { isUkrainian } from "../lib/lookup";
 import { markerFor } from "../lib/marker";
 import { pluralWords } from "../lib/plural";
 import styles from "./Home.module.css";
@@ -25,6 +28,9 @@ export function Home() {
   const openEdit = useEditSheet();
   const [note, setNote] = useState("");
   const [topic, setTopic] = useState("");
+  const lookup = useQuick().text.trim();
+  const looking = isUkrainian(lookup);
+  const [asked, setAsked] = useState("");
   const sectionsQuery = useSections();
   const sections = sectionsQuery.data ?? [];
   const total = sections.reduce((sum, s) => sum + s.words, 0);
@@ -73,12 +79,13 @@ export function Home() {
         <Menu onNote={setNote} />
       </Header>
       <main className={styles.main}>
-        <QuickAdd />
+        <QuickAdd onLookup={setAsked} />
+        {looking && <Lookup text={lookup} asked={asked} onAsk={setAsked} />}
         <p className={styles.note} role="status" hidden={!note}>
           {note}
         </p>
-        {loading && <Skeleton kind="chips" />}
-        {!loading && sections.length > 0 && (
+        {!looking && loading && <Skeleton kind="chips" />}
+        {!looking && !loading && sections.length > 0 && (
           <div className={styles.chips} role="group" aria-label="Теми">
             <button type="button" className={cx(styles.chip, topic === "" && styles.on)} aria-pressed={topic === ""} onClick={() => setTopic("")}>
               Усі
@@ -97,7 +104,7 @@ export function Home() {
             ))}
           </div>
         )}
-        <section className={cx(styles.list, !loading && styles.ready)} aria-label="Нові слова" aria-busy={loading}>
+        <section className={cx(styles.list, !loading && styles.ready)} aria-label="Нові слова" aria-busy={loading} hidden={looking}>
           {loading && <Skeleton kind="row" count={6} />}
           {failed && <LoadError onRetry={retry} />}
           {!loading &&

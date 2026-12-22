@@ -3,6 +3,7 @@ import { qs, request } from "./client";
 import type {
   BackfillResult,
   Direction,
+  EnglishOption,
   ExplainLang,
   Me,
   QuickAddResult,
@@ -40,6 +41,10 @@ export const getDue = (direction: Direction, section: string[]) =>
 
 export const quickAdd = (text: string) =>
   request<QuickAddResult>("/vocabulary/quick", { method: "POST", body: { text } });
+
+/** English words for a Ukrainian one; saves nothing. */
+export const getEnglish = (text: string) =>
+  request<EnglishOption[]>("/vocabulary/english", { method: "POST", body: { text }, timeoutMs: 30_000 });
 
 export const createWord = (body: WordCreate) => request<Word>("/vocabulary", { method: "POST", body });
 

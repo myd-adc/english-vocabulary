@@ -1,9 +1,9 @@
 """Pydantic request/response models for the REST API."""
 
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 Direction = Literal["forward", "reverse"]
 
@@ -138,6 +138,15 @@ class QuickAddResponse(BaseModel):
     status: str
     input: str
     word: WordResponse | None = None
+
+
+class EnglishRequest(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+class EnglishOptionResponse(BaseModel):
+    word: str
+    note: str
 
 
 class TopicRename(BaseModel):

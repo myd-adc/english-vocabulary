@@ -111,6 +111,9 @@ def _serialize(row: dict) -> dict:
     return row
 
 
+APOSTROPHES = str.maketrans({"’": "'", "ʼ": "'"})
+
+
 def _filters(
     user_id: str,
     section: str | None = None,
@@ -132,8 +135,9 @@ def _filters(
                     else "section = %s")
         params.append(section)
     if search:
-        cond.append("(word ILIKE %s OR translation ILIKE %s)")
-        params += [f"%{search}%"] * 2
+        # phones type ’, the translator writes ' or ʼ: compare them all as '
+        cond.append("translate(concat_ws(E'\\n', word, translation, main_translation), '’ʼ', '''''') ILIKE %s")
+        params.append(f"%{search.translate(APOSTROPHES)}%")
     if created_after:
         cond.append("created_at >= %s")
         params.append(created_after)
