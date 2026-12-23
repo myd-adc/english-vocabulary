@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
+import { qs } from "../api/client";
 import { getDue, getWords } from "../api/endpoints";
 import type { Word } from "../api/types";
 import { Button } from "../components/Button";
@@ -12,9 +13,11 @@ import { Page } from "../components/Page";
 import { Quiz } from "../components/Quiz";
 import { useRatings, useUnsavedRatings } from "../components/ratings";
 import { Spinner } from "../components/Skeleton";
+import { edited, newDeck, progress as deckProgress, rateHead, SESSION_SIZE, takeBatch, without } from "../lib/deck";
+import type { Deck } from "../lib/deck";
+import { pluralWords } from "../lib/plural";
 import { readActivity, readDirection } from "../lib/settings";
 import { stopSpeaking } from "../lib/speech";
-import { shuffle } from "../lib/words";
 import styles from "./Study.module.css";
 
 type Phase =
@@ -39,15 +42,14 @@ export function Study() {
 
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   const [run, setRun] = useState(0);
-  const [cards, setCards] = useState<Word[]>([]);
-  const [index, setIndex] = useState(0);
-  const [reviewed, setReviewed] = useState(0);
+  const [deck, setDeck] = useState<Deck>(() => newDeck([]));
+  const [left, setLeft] = useState(0); // due words beyond this portion
   const [quizProgress, setQuizProgress] = useState("");
-  const rated = useRef<Word | null>(null); // a second tap on the same card does nothing
+  const rated = useRef(-1); // a second tap on the same card does nothing
   const ratings = useRatings();
   const unsaved = useUnsavedRatings();
 
-  // Load the session (again on "Ще раз").
+  // Load the session (again on "Ще раз" or for the next portion).
   useEffect(() => {
     let cancelled = false;
     setPhase({ name: "loading" });
@@ -72,12 +74,12 @@ export function Study() {
           // Words rated a moment ago, or still waiting to be saved, are not due any more.
           await Promise.race([ratings.flush(), new Promise((resolve) => setTimeout(resolve, 3000))]);
           const waiting = new Set(ratings.pending().filter((r) => r.direction === direction).map((r) => r.id));
-          const due = shuffle((await getDue(direction, sections)).filter((w) => !waiting.has(w.id)));
+          const due = (await getDue(direction, sections)).filter((w) => !waiting.has(w.id));
           if (cancelled) return;
-          rated.current = null;
-          setCards(due);
-          setIndex(0);
-          setReviewed(0);
+          const portion = takeBatch(due);
+          rated.current = -1;
+          setDeck(newDeck(portion.batch));
+          setLeft(portion.left);
           setPhase(due.length ? { name: "cards" } : { name: "empty" });
         }
       } catch {
@@ -91,41 +93,44 @@ export function Study() {
 
   useEffect(() => stopSpeaking, []);
 
-  const card = cards[index];
+  const card = deck.queue[0];
+  const repeat = !!card && deck.rated.has(card.id);
 
   // The next card comes at once; the rating is saved in the background and retried if that fails.
+  // Only the first answer is saved: recalling a word minutes after seeing it says nothing about tomorrow.
   function rate(quality: number) {
-    if (!card || rated.current === card) return;
-    rated.current = card;
-    const due = direction === "reverse" ? card.reverse_next_review : card.next_review;
-    ratings.add({ id: card.id, quality, direction, due });
-    void ratings.flush();
-    setReviewed((n) => n + 1);
-    if (index + 1 >= cards.length) finishCards(reviewed + 1);
-    else setIndex(index + 1);
+    if (!card || rated.current === deck.shown) return;
+    rated.current = deck.shown;
+    if (!repeat) {
+      const due = direction === "reverse" ? card.reverse_next_review : card.next_review;
+      ratings.add({ id: card.id, quality, direction, due });
+      void ratings.flush();
+    }
+    advance(rateHead(deck, quality));
   }
 
-  const finishCards = (n: number) => setPhase({ name: "done", text: n ? `Повторено слів: ${n}.` : "" });
+  function advance(next: Deck) {
+    setDeck(next);
+    if (next.queue.length) return;
+    const n = next.rated.size;
+    setPhase({ name: "done", text: n ? `Повторено слів: ${n}.` : "" });
+  }
 
   function editCard() {
     if (!card) return;
     openEdit(card, {
-      onSaved: (updated) => setCards((cs) => cs.map((c) => (c.id === updated.id ? { ...c, ...updated } : c))),
-      onDeleted: () => {
-        const rest = cards.filter((c) => c.id !== card.id);
-        setCards(rest);
-        if (index >= rest.length) finishCards(reviewed);
-      },
+      onSaved: (updated) => setDeck((d) => edited(d, updated)),
+      onDeleted: () => advance(without(deck, card.id)),
     });
   }
 
   let progress = "";
-  if (phase.name === "cards") progress = `${index + 1} / ${cards.length}`;
+  if (phase.name === "cards") progress = deckProgress(deck);
   else if (phase.name === "quiz") progress = quizProgress;
 
   return (
     <Page>
-      <Header title="Навчання">
+      <Header title="Навчання" back={`/review${qs({ section: sections })}`}>
         <span className={styles.progress}>{progress}</span>
       </Header>
       <main className={styles.main}>
@@ -152,14 +157,18 @@ export function Study() {
             {unsaved > 0 && (
               <p role="status">Ще не збережено оцінок: {unsaved}. Збережу, щойно з'явиться зв'язок.</p>
             )}
-            <Button onClick={() => setRun((r) => r + 1)}>Ще раз</Button>
-            <Button variant="secondary" onClick={() => navigate("/")}>
+            {activity === "cards" && left > 0 && <p>Залишилося на сьогодні: {pluralWords(left)}.</p>}
+            {activity === "quiz" && <Button onClick={() => setRun((r) => r + 1)}>Ще раз</Button>}
+            {activity === "cards" && left > 0 && (
+              <Button onClick={() => setRun((r) => r + 1)}>Продовжити: {pluralWords(Math.min(left, SESSION_SIZE))}</Button>
+            )}
+            <Button variant={activity === "cards" && !left ? "primary" : "secondary"} onClick={() => navigate("/")}>
               На головну
             </Button>
           </Centered>
         )}
         {phase.name === "cards" && card && (
-          <Flashcard key={`${index}:${card.id}`} card={card} direction={direction} onRate={rate} onEdit={editCard} />
+          <Flashcard key={`${deck.shown}:${card.id}`} card={card} direction={direction} repeat={repeat} onRate={rate} onEdit={editCard} />
         )}
         {phase.name === "quiz" && (
           <Quiz

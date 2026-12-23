@@ -131,7 +131,7 @@ export function EditSheetProvider({ children }: { children: ReactNode }) {
       if (r.status === "unavailable") return fail("Автопереклад зараз недоступний. Введіть переклад вручну.");
       if (r.status === "exists") return fail(`«${r.word?.word}» уже є у словнику.`);
       const extra: Partial<WordFields> = {};
-      for (const key of ["definition", "definition_uk", "transcription", "part_of_speech", "example", "example_translation", "notes", "section"] as const) {
+      for (const key of ["main_translation", "definition", "definition_uk", "transcription", "part_of_speech", "example", "example_translation", "notes", "section"] as const) {
         if (body[key]) extra[key] = body[key];
       }
       if (Object.keys(extra).length && r.word) {

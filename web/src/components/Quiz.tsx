@@ -98,7 +98,7 @@ export function Quiz({ cards, pool, onProgress, onFinish }: Props) {
         )}
         {kind === "listen" && (
           <>
-            <p className={styles.label}>Послухай і вибери слово</p>
+            <p className={styles.label}>Послухайте й виберіть слово</p>
             <Button variant="secondary" className={styles.play} onClick={() => speak(card.word)}>
               <Icon name="speaker" />
               Відтворити

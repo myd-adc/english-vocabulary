@@ -36,7 +36,8 @@ Source of truth for values: `web/src/styles/tokens.css`. Product truth: `PRODUCT
 - Word lists: a quiet button with the app's own menu for the order (new, old, alphabet, hard), shared by all lists and kept on the device.
 - No browser-drawn controls: questions open as a sheet (focus on "Скасувати"), topics are picked from chips, search has its own clear button, text areas grow with their text.
 - Result card: a close button in the top right corner.
-- Review setup: exercise, direction and audio first, topics below; the pinned start button says how many words wait.
+- Review setup: exercise, direction and audio first, topics below; the pinned start button says how many words the session takes (cards come in portions of 20).
+- A forgotten card comes back a few cards later with two answers instead of four; the end of a portion offers the next one.
 - Back (button or gesture) closes an open sheet before it leaves the screen.
 - Lists sit on the sheet separated by hairlines; no cards-on-grey. Sheets and dialogs: 16px radius, grabber, the only shadows.
 

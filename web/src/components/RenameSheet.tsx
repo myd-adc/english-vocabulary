@@ -35,7 +35,7 @@ export function RenameSheet({ open, name, onClose, onRenamed }: Props) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!next) return setError("Введи назву теми.");
+    if (!next) return setError("Введіть назву теми.");
     if (next === name) return onClose();
     setSaving(true);
     try {

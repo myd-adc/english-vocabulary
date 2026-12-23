@@ -71,14 +71,17 @@ def apply_sm2(interval: int, ease: float, reps: int, quality: int) -> tuple[int,
     """SM-2: returns (new_interval_days, new_ease, new_repetitions).
 
     quality is 0-5; below 3 is a lapse: the streak resets, the card returns
-    tomorrow and the ease factor drops by 0.2 (floor 1.3).
+    tomorrow and the ease factor drops by 0.2 (floor 1.3). 3 ("hard") grows the interval
+    slowly whatever the ease, so the word comes back sooner than after a 4 or 5.
     """
     if quality < 3:
         return 1, max(1.3, ease - 0.2), 0
     if reps == 0:
         new_interval = 1
     elif reps == 1:
-        new_interval = 6
+        new_interval = 3 if quality == 3 else 6
+    elif quality == 3:
+        new_interval = max(interval + 1, round(interval * 1.2))
     else:
         new_interval = round(interval * ease)
     new_ease = max(1.3, ease + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)))

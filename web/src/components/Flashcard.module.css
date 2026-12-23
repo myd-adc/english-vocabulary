@@ -42,6 +42,7 @@
 .ratings { width: 100%; }
 .ratingLabel { font-size: 0.875rem; font-weight: 500; color: var(--text-2); margin-bottom: 0.5rem; }
 .ratingRow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+.ratingRow.two { grid-template-columns: repeat(2, 1fr); }
 .rating {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem;
   min-height: 60px; padding: 0.25rem; border: 2px solid var(--ink); border-radius: var(--radius);

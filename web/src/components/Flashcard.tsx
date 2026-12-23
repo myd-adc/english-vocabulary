@@ -20,9 +20,17 @@ const RATINGS = [
   { quality: 5, label: "Легко" },
 ];
 
+/** A repeat does not change the schedule, so it only asks whether the word came back. */
+const REPEAT_RATINGS = [
+  { quality: 0, label: "Ще раз", hint: "вліво" },
+  { quality: 4, label: "Згадалось", hint: "вправо", good: true },
+];
+
 interface Props {
   card: Word;
   direction: Direction;
+  /** The word was already answered in this session and came back. */
+  repeat: boolean;
   onRate: (quality: number) => void;
   onEdit: () => void;
 }
@@ -36,7 +44,7 @@ interface Drag {
 }
 
 /** A dictionary entry that flips. Tap flips; swipe right = Good, left = Again once flipped. */
-export function Flashcard({ card, direction, onRate, onEdit }: Props) {
+export function Flashcard({ card, direction, repeat, onRate, onEdit }: Props) {
   const reverse = direction === "reverse";
   const [flipped, setFlipped] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -120,7 +128,7 @@ export function Flashcard({ card, direction, onRate, onEdit }: Props) {
           className={cx(styles.scene, flipped && styles.flipped)}
           role="button"
           tabIndex={0}
-          aria-label="Торкнись, щоб перевернути картку"
+          aria-label="Торкніться, щоб перевернути картку"
           onKeyDown={onKeyDown}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -142,7 +150,7 @@ export function Flashcard({ card, direction, onRate, onEdit }: Props) {
                   <div className={styles.ipa}>{reverse ? card.part_of_speech : card.transcription}</div>
                 )}
               </div>
-              <div className={styles.hint}>торкнись, щоб перевернути</div>
+              <div className={styles.hint}>торкніться, щоб перевернути</div>
             </div>
             <div className={styles.back}>
               <div className={styles.lang}>{reverse ? "English" : "Українська"}</div>
@@ -186,8 +194,8 @@ export function Flashcard({ card, direction, onRate, onEdit }: Props) {
       {flipped && (
         <div className={styles.ratings}>
           <p className={styles.ratingLabel}>Як згадалось слово?</p>
-          <div className={styles.ratingRow}>
-            {RATINGS.map((r) => (
+          <div className={cx(styles.ratingRow, repeat && styles.two)}>
+            {(repeat ? REPEAT_RATINGS : RATINGS).map((r) => (
               <button key={r.quality} type="button" className={cx(styles.rating, "good" in r && styles.good)} onClick={() => onRate(r.quality)}>
                 {r.label}
                 {r.hint && <small>{r.hint}</small>}

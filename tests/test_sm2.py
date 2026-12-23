@@ -29,3 +29,15 @@ def test_ease_changes_by_quality():
     assert apply_sm2(1, 2.5, 0, 4)[1] == pytest.approx(2.5)
     assert apply_sm2(1, 2.5, 0, 3)[1] == pytest.approx(2.36)
     assert apply_sm2(1, 1.3, 0, 3)[1] == 1.3
+
+
+def test_hard_comes_back_sooner_than_good():
+    assert apply_sm2(1, 2.5, 1, 3)[0] == 3
+    assert apply_sm2(15, 2.5, 3, 3)[0] == 18
+
+
+@pytest.mark.parametrize("ease", [1.3, 2.5])
+@pytest.mark.parametrize("interval", range(3, 40))
+def test_hard_still_grows_but_never_past_good(interval, ease):
+    hard, good = (apply_sm2(interval, ease, 2, q)[0] for q in (3, 4))
+    assert interval < hard <= good

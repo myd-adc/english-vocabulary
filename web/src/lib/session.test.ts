@@ -19,6 +19,12 @@ describe("the start button says how many words are waiting", () => {
     expect(startLabel([work, home], "quiz", "forward")).toBe("Почати: 15 слів");
   });
 
+  test("a long queue is offered in portions, the quiz is not", () => {
+    const big = topic("Усе", 300, 140, 0);
+    expect(startLabel([big], "cards", "forward")).toBe("Почати: 20 слів");
+    expect(startLabel([big], "quiz", "forward")).toBe("Почати: 300 слів");
+  });
+
   test("nothing due is not a zero", () => {
     expect(startLabel([home], "cards", "reverse")).toBe("На сьогодні слів немає");
   });
