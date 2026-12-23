@@ -5,6 +5,7 @@ import { reviewWord } from "../api/endpoints";
 import { sectionsKey } from "../api/hooks";
 import { createRatingQueue } from "../lib/ratings";
 import type { RatingQueue } from "../lib/ratings";
+import { deviceStorage } from "../lib/storage";
 
 const RETRY_MS = 30_000;
 const RatingsContext = createContext<RatingQueue | null>(null);
@@ -34,15 +35,6 @@ export function RatingsProvider({ userId, children }: { userId: string; children
   }, [queue, qc]);
 
   return <RatingsContext.Provider value={queue}>{children}</RatingsContext.Provider>;
-}
-
-/** Reading `localStorage` itself throws when the browser blocks it. */
-function deviceStorage(): Pick<Storage, "getItem" | "setItem" | "removeItem"> {
-  try {
-    return window.localStorage;
-  } catch {
-    return { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-  }
 }
 
 export function useRatings(): RatingQueue {

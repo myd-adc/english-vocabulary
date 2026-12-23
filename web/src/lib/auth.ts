@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { supabase } from "./supabase";
+import { authStorageKey, supabase } from "./supabase";
+import { deviceStorage } from "./storage";
 
 export type AuthState =
   | { status: "loading" }
@@ -36,20 +37,45 @@ const subscribeRecovery = (listener: () => void) => {
 export const isRecovery = () => recovery;
 const finishRecovery = () => setRecovery(false);
 
+/**
+ * The session as it lies on the device, its token possibly expired. supabase-js answers "no session"
+ * when it cannot renew the token (no connection), but deletes it only when it is really dead.
+ */
+export function storedSession(): Session | null {
+  try {
+    const saved = JSON.parse(deviceStorage().getItem(authStorageKey) ?? "null") as Session | null;
+    return saved?.refresh_token && saved.user?.id ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Coming back from Google or an email link: that session is about to replace the stored one. */
+const arrivingByLink = () => /[#&]access_token=/.test(location.hash) || /[?&]code=/.test(location.search);
+
+const forgetListeners = new Set<() => void>();
+
 /** Current Supabase session (supabase-js keeps it in localStorage and refreshes the token). */
 export function useAuth(): { state: AuthState; finishRecovery: () => void } {
-  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [session, setSession] = useState<Session | null | undefined>(() =>
+    FAKE || arrivingByLink() ? undefined : (storedSession() ?? undefined),
+  );
   const recovering = useSyncExternalStore(subscribeRecovery, isRecovery);
 
   useEffect(() => {
     if (FAKE) return;
     let alive = true;
     void supabase.auth.getSession().then(({ data }) => {
-      if (alive) setSession((s) => (s === undefined ? data.session : s));
+      if (alive) setSession((s) => (s === undefined ? (data.session ?? storedSession()) : s));
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    const { data } = supabase.auth.onAuthStateChange((event, next) =>
+      setSession(next ?? (event === "SIGNED_OUT" ? null : storedSession())),
+    );
+    const onForget = () => setSession(null);
+    forgetListeners.add(onForget);
     return () => {
       alive = false;
+      forgetListeners.delete(onForget);
       data.subscription.unsubscribe();
     };
   }, []);
@@ -64,11 +90,23 @@ export function useAuth(): { state: AuthState; finishRecovery: () => void } {
 }
 
 /** Local sign-out: never waits for the network, so it also works offline or with a dead token. */
-export const signOut = () => supabase.auth.signOut({ scope: "local" });
+export async function signOut(): Promise<void> {
+  if (navigator.onLine !== false) {
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (!error) return;
+  }
+  // supabase-js keeps the session when it cannot reach its server.
+  deviceStorage().removeItem(authStorageKey);
+  forgetListeners.forEach((l) => l());
+}
 
+/** Throws TypeError, like fetch, when the token cannot be renewed for lack of a connection. */
 export async function currentAccessToken(): Promise<string | null> {
   if (FAKE) return (import.meta.env.VITE_DEV_FAKE_TOKEN as string | undefined) ?? null;
+  // Renewing an expired token offline would be retried for half a minute first.
+  if (navigator.onLine === false) throw new TypeError("offline");
   const { data } = await supabase.auth.getSession();
+  if (!data.session && storedSession()) throw new TypeError("the session could not be renewed");
   return data.session?.access_token ?? null;
 }
 

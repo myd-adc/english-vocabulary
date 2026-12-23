@@ -1,10 +1,21 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { readMe } from "../lib/savedMe";
 import { getEnglish, getMe, getSections, getWords } from "./endpoints";
 
 export const meKey = ["me"] as const;
 
-/** The signed-in person as the server sees them; 403 `no_access` here means "not on the allowlist". */
-export const useMe = () => useQuery({ queryKey: meKey, queryFn: getMe, staleTime: Infinity });
+/**
+ * The signed-in person as the server sees them; 403 `no_access` here means "not on the allowlist".
+ * With `userId` it starts from the answer saved on the device and checks it in the background.
+ */
+export const useMe = (userId?: string) =>
+  useQuery({
+    queryKey: meKey,
+    queryFn: getMe,
+    staleTime: 24 * 60 * 60 * 1000,
+    initialData: () => (userId ? readMe(userId) : undefined),
+    initialDataUpdatedAt: 0,
+  });
 
 export const sectionsKey = ["sections"] as const;
 export const wordsKey = ["words"] as const;

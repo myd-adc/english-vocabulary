@@ -1,11 +1,14 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { ApiError } from "../api/client";
 import { createWord, deleteWord, quickAdd } from "../api/endpoints";
 import { useInvalidateWords } from "../api/hooks";
 import type { Word } from "../api/types";
-import { changeWord, settleAdd, submitAdd } from "../lib/adds";
-import type { Add, AddOutcome } from "../lib/adds";
+import { createAddQueue } from "../lib/addQueue";
+import { changeWord, settleAdd } from "../lib/adds";
+import type { Add } from "../lib/adds";
+import { readDraft, saveDraft } from "../lib/draft";
+import { deviceStorage } from "../lib/storage";
 import { FALLBACK_TOPIC } from "../lib/words";
 import { useConfirm } from "./confirm";
 
@@ -22,50 +25,71 @@ interface QuickContextValue {
   wordChanged: (wordId: number, word: Word | null) => void;
 }
 
+const RETRY_MS = 30_000;
 const QuickContext = createContext<QuickContextValue | null>(null);
 
-/** Keeps the capture field, the words being translated and their cards alive on every screen. */
-export function QuickProvider({ children }: { children: ReactNode }) {
-  const [text, setTextState] = useState("");
-  const [adds, setAdds] = useState<Add[]>([]);
-  const textRef = useRef("");
-  const nextId = useRef(1);
-  // One word at a time: each translation sees the topics the previous one created.
-  const queue = useRef(Promise.resolve());
+/**
+ * Keeps the capture field, the words being translated and their cards alive on every screen.
+ * What is typed or not translated yet is also kept on the device, so it survives closing the app.
+ */
+export function QuickProvider({ userId, children }: { userId: string; children: ReactNode }) {
+  const [text, setTextState] = useState(() => readDraft(userId));
+  const textRef = useRef(text);
   const invalidate = useInvalidateWords();
   const confirm = useConfirm();
 
-  const setText = useCallback((value: string) => {
-    textRef.current = value;
-    setTextState(value);
-  }, []);
+  const setText = useCallback(
+    (value: string) => {
+      textRef.current = value;
+      setTextState(value);
+      saveDraft(userId, value);
+    },
+    [userId],
+  );
+
+  const [queue] = useState(() =>
+    createAddQueue({
+      key: `glossa-adds:${userId}`,
+      send: quickAdd,
+      storage: deviceStorage(),
+      giveBack: (input) => {
+        if (textRef.current.trim()) return false;
+        setText(input);
+        return true;
+      },
+      onCreated: () => void invalidate(),
+    }),
+  );
+  const adds = useSyncExternalStore(queue.subscribe, queue.adds);
+  const setAdds = queue.change;
+
+  useEffect(() => {
+    // Nothing is sent while the device knows it is offline: the cards would only flicker.
+    const retry = () => {
+      if (navigator.onLine && queue.adds().some((a) => a.status === "waiting")) void queue.flush();
+    };
+    const onVisible = () => document.visibilityState === "visible" && retry();
+    queue.start();
+    retry();
+    const timer = setInterval(retry, RETRY_MS);
+    window.addEventListener("online", retry);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      queue.stop();
+      clearInterval(timer);
+      window.removeEventListener("online", retry);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [queue]);
 
   const clearIfStill = (input: string) => {
     if (textRef.current.trim() === input) setText("");
   };
 
-  async function translate(id: number, input: string) {
-    let outcome: AddOutcome;
-    try {
-      const r = await quickAdd(input);
-      if ((r.status === "created" || r.status === "exists") && r.word) outcome = { status: r.status, word: r.word };
-      else outcome = { status: r.status === "not_english" ? "not_english" : "unavailable" };
-    } catch {
-      outcome = { status: "error" };
-    }
-    const failed = !("word" in outcome);
-    // Give a failed word back for correction, unless the next one is already being typed.
-    const restored = failed && !textRef.current.trim();
-    if (restored) setText(input);
-    setAdds((a) => settleAdd(a, id, outcome, restored));
-    if (outcome.status === "created") void invalidate();
-  }
-
   function add(input: string) {
-    const id = nextId.current++;
-    setAdds((a) => submitAdd(a, id, input));
+    queue.add(input); // on the device first, only then out of the field
     clearIfStill(input);
-    queue.current = queue.current.then(() => translate(id, input));
+    void queue.flush();
   }
 
   async function saveManual({ id, input }: Add, translation: string) {

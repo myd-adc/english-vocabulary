@@ -10,7 +10,11 @@ if (!authConfigured) {
   console.warn("VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are not set: sign-in will not work.");
 }
 
+const clientUrl = url || "https://example.invalid";
+/** Where supabase-js keeps the session: its own default name, so nobody is signed out by naming it here. */
+export const authStorageKey = `sb-${new URL(clientUrl).hostname.split(".")[0]}-auth-token`;
+
 // createClient throws on an empty URL or key; placeholders keep the auth screen renderable.
-export const supabase = createClient(url || "https://example.invalid", anonKey || "missing-anon-key", {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+export const supabase = createClient(clientUrl, anonKey || "missing-anon-key", {
+  auth: { storageKey: authStorageKey, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });

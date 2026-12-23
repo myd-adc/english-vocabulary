@@ -9,13 +9,19 @@ export type AddOutcome =
 
 /**
  * One word sent from the capture field, with its own card.
- * `stuck`: it failed while the next word was already being typed, so the card is its only trace.
+ * `waiting`: no connection yet, it will be sent later.
+ * `stuck`: it failed and is not in the field any more, so the card is its only trace.
+ * `late`: it has waited for a connection, so its answer comes long after it was typed.
  */
-export type Add = { id: number; input: string; stuck?: boolean } & ({ status: "pending" } | AddOutcome);
+export type Add = { id: number; input: string; stuck?: boolean; late?: boolean } & (
+  | { status: "pending" | "waiting" }
+  | AddOutcome
+);
 
 /** A new word: cards of finished words make room, unfinished and stuck ones stay. */
 export function submitAdd(adds: Add[], id: number, input: string): Add[] {
-  const kept = adds.filter((a) => a.status === "pending" || (a.stuck && a.input !== input));
+  const same = (a: Add) => a.input.toLowerCase() === input.toLowerCase();
+  const kept = adds.filter((a) => a.status === "pending" || ((a.stuck || a.status === "waiting") && !same(a)));
   return [...kept, { id, input, status: "pending" }];
 }
 
