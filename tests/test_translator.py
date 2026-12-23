@@ -260,3 +260,36 @@ def test_definitions_are_tidied_to_dictionary_style():
     assert tidy_definition(" To keep something going. ") == "to keep something going"
     assert tidy_definition("a strap for a dog") == "a strap for a dog"
     assert tidy_definition("TV show that is popular.") == "TV show that is popular"
+
+
+def test_translate_returns_example_and_transcription(monkeypatch):
+    _use(monkeypatch, FakeClient(_ok(_tr(
+        transcription="rʌn", example="  I run every morning. ", example_translation=" Я бігаю щоранку. "))))
+    t = translate("run", [])
+    assert (t.transcription, t.example, t.example_translation) == (
+        "/rʌn/", "I run every morning.", "Я бігаю щоранку.")
+
+
+@pytest.mark.parametrize("raw, tidy", [
+    ("/rʌn/", "/rʌn/"), ("[rʌn]", "/rʌn/"), (" rʌn ", "/rʌn/"), ("/ˈskedʒuːl/, /ˈʃedjuːl/", "/ˈskedʒuːl/"),
+    ("", ""), ("//", ""), ("/ран/", ""), ("x" * 200, ""),
+])
+def test_transcription_is_one_ipa_in_slashes(raw, tidy):
+    assert translator.tidy_transcription(raw) == tidy
+
+
+@pytest.mark.parametrize("example, translation, kept", [
+    ("Я бігаю щоранку.", "I run.", ("", "")),  # languages mixed up
+    ("", "Я бігаю.", ("", "")),
+    ("I run.", "I run.", ("I run.", "")),  # not translated
+    ("I run. " * 60, "Я бігаю.", ("", "")),
+])
+def test_unusable_examples_are_dropped(example, translation, kept):
+    assert translator.tidy_example(example, translation) == kept
+
+
+def test_part_of_speech_is_the_one_of_the_main_meaning():
+    parts = [PosMeanings(pos="іменник", meanings=["біг"]), PosMeanings(pos="дієслово", meanings=["Бігти", "керувати"])]
+    assert translator.main_pos(parts, "бігти, керувати") == "дієслово"
+    assert translator.main_pos(parts, "щось інше") == "іменник"
+    assert translator.main_pos([], "бігти") == ""

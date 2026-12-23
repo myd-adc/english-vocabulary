@@ -318,7 +318,8 @@ def test_auto_translated_words_keep_what_claude_sent(client, as_alice, monkeypat
 
     monkeypatch.setattr(translator, "translate", lambda text, topics: Translation(
         is_english=True, lemma=text, parts=[PosMeanings(pos="іменник", meanings=["квиток"])],
-        main="квиток", topic="Їжа", definition="from the model"))
+        main="квиток", topic="Їжа", definition="from the model",
+        example="The ticket is cheap.", example_translation="Квиток дешевий."))
     vocab.add_word(ALICE["id"], {"word": "old", "translation": "старий", "section": "Дім"})
     asyncio.run(mcp_tools.add_words([
         {"word": "ticket", "example": "I bought a ticket.", "notes": "from a film", "definition": " "},
@@ -328,6 +329,8 @@ def test_auto_translated_words_keep_what_claude_sent(client, as_alice, monkeypat
     ticket = vocab.find_by_word(ALICE["id"], "ticket")
     assert ticket["section"] == "Подорожі"
     assert ticket["example"] == "I bought a ticket." and ticket["notes"] == "from a film"
+    assert ticket["example_translation"] is None  # the model's translation belongs to another sentence
+    assert vocab.find_by_word(ALICE["id"], "fare")["example_translation"] == "Квиток дешевий."
     assert ticket["main_translation"] == "квиток" and ticket["definition"] == "from the model"
     assert vocab.find_by_word(ALICE["id"], "fare")["section"] == "Гроші"
     old = vocab.find_by_word(ALICE["id"], "old")

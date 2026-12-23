@@ -344,6 +344,10 @@ def quick_add(user_id: str, text: str) -> dict:
                 "main_translation": tr.main,
                 "definition": tr.definition.strip() or None,
                 "definition_uk": tr.definition_uk.strip() or None,
+                "transcription": tr.transcription,
+                "part_of_speech": translator.main_pos(tr.parts, tr.main),
+                "example": tr.example,
+                "example_translation": tr.example_translation,
                 "section": tr.topic.strip() or FALLBACK_TOPIC,
             }
         )

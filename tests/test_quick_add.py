@@ -164,3 +164,17 @@ def test_backfill_always_ends(monkeypatch):
     vocab.add_word(U, {"word": "a", "translation": "а"})
     monkeypatch.setattr(translator, "suggest_topic", lambda w, t, ex: vocab.FALLBACK_TOPIC)
     assert vocab.backfill_topics(U) == {"updated": 1, "remaining": 0}
+
+
+def test_quick_add_saves_example_transcription_and_part_of_speech(fake_translate):
+    fake_translate.result = _tr(
+        transcription="/rʌn/", example="I run every morning.", example_translation="Я бігаю щоранку.")
+    w = vocab.quick_add(U, "run")["word"]
+    assert (w["transcription"], w["part_of_speech"]) == ("/rʌn/", "дієслово")
+    assert (w["example"], w["example_translation"]) == ("I run every morning.", "Я бігаю щоранку.")
+
+
+def test_quick_add_without_an_example_still_saves_the_word(fake_translate):
+    fake_translate.result = _tr()
+    r = vocab.quick_add(U, "run")
+    assert r["status"] == "created" and r["word"]["example"] is None and r["word"]["transcription"] is None

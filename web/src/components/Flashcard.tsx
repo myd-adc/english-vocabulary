@@ -51,6 +51,8 @@ export function Flashcard({ card, direction, repeat, onRate, onEdit }: Props) {
   const drag = useRef<Drag | null>(null);
   const suppressClick = useRef(false);
   useVoiceVersion();
+  // The translation usually starts with it already ("дієслово: бігти").
+  const showPos = !!card.part_of_speech && !card.translation.includes(`${card.part_of_speech}:`);
   const explain = explanation(card, useExplainLang().lang);
 
   // A new card starts on its front; in EN -> UA the word is read out right away.
@@ -169,7 +171,7 @@ export function Flashcard({ card, direction, repeat, onRate, onEdit }: Props) {
                   </div>
                 )}
                 {reverse && card.transcription && <div className={styles.ipa}>{card.transcription}</div>}
-                {!reverse && card.part_of_speech && <div className={styles.pos}>{card.part_of_speech}</div>}
+                {!reverse && showPos && <div className={styles.pos}>{card.part_of_speech}</div>}
                 <ExampleBlock card={card} />
                 {card.notes && <div className={styles.notes}>{card.notes}</div>}
               </div>

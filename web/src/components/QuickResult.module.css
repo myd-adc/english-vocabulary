@@ -8,6 +8,9 @@
 .close { position: absolute; top: 0.5rem; right: 0.5rem; color: var(--text-2); }
 .result > :first-child { padding-right: 2.25rem; }
 .word { font-size: var(--fs-4); font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; overflow-wrap: anywhere; }
+.ipa { margin-top: -0.5rem; font-size: 0.9375rem; color: var(--text-2); }
+/* The card is grey already: the example needs no ground of its own */
+.example > * { margin: 0; padding: 0; background: none; border-radius: 0; }
 .note { font-size: 0.9375rem; color: var(--text-2); }
 .parts { display: flex; flex-direction: column; gap: 0.25rem; }
 .part { display: grid; grid-template-columns: 5.25rem 1fr; column-gap: 0.5rem; align-items: baseline; }

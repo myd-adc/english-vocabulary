@@ -7,6 +7,7 @@ import { markerFor } from "../lib/marker";
 import { FALLBACK_TOPIC } from "../lib/words";
 import { Button, IconButton } from "./Button";
 import { ErrorMsg } from "./ErrorMsg";
+import { ExampleBlock } from "./ExampleBlock";
 import { Icon } from "./Icon";
 import { Mark } from "./Mark";
 import { useEditSheet } from "./EditSheet";
@@ -81,11 +82,17 @@ function Body({ add }: { add: Add }) {
               {word.word}
             </Mark>
           </h3>
+          {word.transcription && <p className={styles.ipa}>{word.transcription}</p>}
           <Parts word={word} />
           {explain && (
             <p className={styles.definition} lang={explain.lang}>
               {explain.text}
             </p>
+          )}
+          {word.example && (
+            <div className={styles.example}>
+              <ExampleBlock card={word} />
+            </div>
           )}
           {input.toLowerCase() !== word.word.toLowerCase() && (
             <p className={styles.note}>{`Ви ввели «${input}» → збережено «${word.word}»`}</p>

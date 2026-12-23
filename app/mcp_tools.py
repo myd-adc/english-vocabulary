@@ -135,6 +135,8 @@ async def add_words(words: list[WordInput], section_name: str | None = None) -> 
                 sent = {**w, "section": (w.get("section") or "").strip() or section_name}
                 extra = {f: sent[f] for f in vocab.CONTENT_FIELDS
                          if f not in ("word", "translation") and (sent.get(f) or "").strip()}
+                if "example" in extra:  # the model's translation belongs to its own sentence
+                    extra.setdefault("example_translation", None)
                 if extra:
                     vocab.update_word(uid, res["word"]["id"], extra)
                 saved.append(res["word"]["word"])

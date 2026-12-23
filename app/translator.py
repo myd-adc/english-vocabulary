@@ -70,12 +70,22 @@ itself; for an idiom or phrasal verb explain the whole phrase. Empty string if n
 definition_uk: the same explanation in simple, natural Ukrainian (not a translation of the lemma, \
 an explanation of what it means), at most 20 words, without the lemma or its main translation. \
 Empty string if not English.
+transcription: the General American pronunciation of the lemma in IPA between slashes, one variant \
+only, for example /ˈæp.əl/. Empty string if not English.
+example: one natural everyday English sentence of 5 to 12 words that uses the lemma (inflected if \
+needed) in the sense of main, with the words it typically goes with (its usual preposition, verb or \
+noun) and otherwise simple vocabulary. Empty string if not English.
+example_translation: that sentence in natural Ukrainian, using main for the lemma where it sounds \
+natural. Empty string if not English.
 is_english: false if the input is not English (for example Ukrainian); the other fields may then \
 be empty.
 {TOPIC_RULES}
 The existing topics are given in the user message."""
 
 MAX_DEFINITION = 300
+MAX_TRANSCRIPTION = 100
+MAX_EXAMPLE = 200
+CYRILLIC = re.compile("[а-яіїєґ]", re.IGNORECASE)
 
 MAX_OPTIONS = 4
 
@@ -116,6 +126,22 @@ def tidy_definition(text: str) -> str:
     return d
 
 
+def tidy_transcription(text: str) -> str:
+    """One IPA variant between slashes, or "" if the model sent something else."""
+    enclosed = re.search(r"[/\[]([^/\[\]]+)[/\]]", text)
+    ipa = re.split("[,;]", enclosed[1] if enclosed else text)[0].strip(" /[]")
+    return f"/{ipa}/" if ipa and len(ipa) <= MAX_TRANSCRIPTION and not CYRILLIC.search(ipa) else ""
+
+
+def tidy_example(example: str, translation: str) -> tuple[str, str]:
+    """An English sentence and its Ukrainian translation. An unusable one is dropped, not repaired:
+    a word without an example is better than a card with a wrong one."""
+    example, translation = example.strip(), translation.strip()
+    if not example or len(example) > MAX_EXAMPLE or CYRILLIC.search(example):
+        return "", ""
+    return example, translation if len(translation) <= MAX_EXAMPLE and CYRILLIC.search(translation) else ""
+
+
 class PosMeanings(BaseModel):
     pos: str
     meanings: list[str]
@@ -129,6 +155,9 @@ class Translation(BaseModel):
     topic: str
     definition: str = ""
     definition_uk: str = ""
+    transcription: str = ""
+    example: str = ""
+    example_translation: str = ""
 
 
 class EnglishOption(BaseModel):
@@ -277,6 +306,8 @@ def translate(text: str, existing_topics: list[str]) -> Translation:
     t.topic = _match_topic(t.topic, existing_topics)
     t.definition = tidy_definition(t.definition)
     t.definition_uk = tidy_definition(t.definition_uk)
+    t.transcription = tidy_transcription(t.transcription)
+    t.example, t.example_translation = tidy_example(t.example, t.example_translation)
     return t
 
 
@@ -286,9 +317,18 @@ def english_options(text: str) -> list[EnglishOption]:
     options: dict[str, EnglishOption] = {}
     for o in out.options:
         word = o.word.strip()[:MAX_LEMMA]
-        if word and not re.search("[а-яіїєґ]", word.lower()):
+        if word and not CYRILLIC.search(word):
             options.setdefault(word.lower(), EnglishOption(word=word, note=tidy_definition(o.note)))
     return list(options.values())[:MAX_OPTIONS]
+
+
+def main_pos(parts: list[PosMeanings], main: str) -> str:
+    """The part of speech the main meaning belongs to (the first one if it is in none of them)."""
+    first = main.split(",")[0].strip().lower()
+    for p in parts:
+        if first in (m.strip().lower() for m in p.meanings):
+            return p.pos
+    return parts[0].pos if parts else ""
 
 
 def format_parts(parts: list[PosMeanings]) -> str:

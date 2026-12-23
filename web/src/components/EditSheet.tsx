@@ -28,7 +28,7 @@ const FIELDS: { key: FieldKey; label: string; kind: "input" | "textarea"; placeh
   { key: "definition_uk", label: "Пояснення українською", kind: "textarea" },
   { key: "definition", label: "Пояснення англійською", kind: "textarea" },
   { key: "transcription", label: "Транскрипція (IPA)", kind: "input", placeholder: "/ˈæp.əl/" },
-  { key: "part_of_speech", label: "Частина мови", kind: "input", placeholder: "noun, verb…" },
+  { key: "part_of_speech", label: "Частина мови", kind: "input", placeholder: "іменник, дієслово…" },
   { key: "example", label: "Приклад (англійською)", kind: "textarea" },
   { key: "example_translation", label: "Переклад прикладу", kind: "textarea" },
   { key: "notes", label: "Нотатки", kind: "textarea" },
@@ -134,6 +134,7 @@ export function EditSheetProvider({ children }: { children: ReactNode }) {
       for (const key of ["main_translation", "definition", "definition_uk", "transcription", "part_of_speech", "example", "example_translation", "notes", "section"] as const) {
         if (body[key]) extra[key] = body[key];
       }
+      if (body.example) extra.example_translation = body.example_translation; // not that of the automatic example
       if (Object.keys(extra).length && r.word) {
         try {
           await updateWord(r.word.id, extra);
