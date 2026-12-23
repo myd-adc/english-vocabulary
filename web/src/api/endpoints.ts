@@ -40,7 +40,7 @@ export const getDue = (direction: Direction, section: string[]) =>
   request<Word[]>(`/vocabulary/due${qs({ direction, section })}`);
 
 export const quickAdd = (text: string) =>
-  request<QuickAddResult>("/vocabulary/quick", { method: "POST", body: { text } });
+  request<QuickAddResult>("/vocabulary/quick", { method: "POST", body: { text }, timeoutMs: 90_000 }); // a sleeping server needs about a minute
 
 /** English words for a Ukrainian one; saves nothing. */
 export const getEnglish = (text: string) =>

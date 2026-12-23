@@ -41,6 +41,15 @@ function Body({ add }: { add: Add }) {
           <p className={`${styles.status} ${styles.pending}`}>Перекладаю…</p>
         </>
       );
+    case "waiting":
+      return (
+        <>
+          <PlainWord>{add.input}</PlainWord>
+          <p className={styles.note}>
+            {navigator.onLine ? "Сервер поки не відповідає. Перекладу пізніше." : "Перекладу, коли буде зв'язок."}
+          </p>
+        </>
+      );
     case "error":
       return (
         <>

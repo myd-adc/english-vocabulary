@@ -12,6 +12,7 @@ import { QuickProvider } from "../components/quick";
 import { RatingsProvider } from "../components/ratings";
 import { AppShell } from "../components/TabBar";
 import { useAuth } from "../lib/auth";
+import { forgetMe, saveMe } from "../lib/savedMe";
 import { AuthScreen, SetPassword } from "./Auth";
 import { NoAccess } from "./NoAccess";
 
@@ -32,7 +33,7 @@ export function RootLayout() {
   if (state.status === "loading") screen = <Centered aria-busy="true" />;
   else if (state.status === "out") screen = <AuthScreen />;
   else if (state.status === "recovery") screen = <SetPassword onDone={finishRecovery} />;
-  else screen = <AllowedOnly key={state.session.user.id} email={state.session.user.email ?? ""} />;
+  else screen = <AllowedOnly key={state.session.user.id} userId={state.session.user.id} email={state.session.user.email ?? ""} />;
 
   return (
     <>
@@ -43,14 +44,24 @@ export function RootLayout() {
   );
 }
 
-/** Signed in: ask the server who we are. A 403 means the email is not invited. */
-function AllowedOnly({ email }: { email: string }) {
-  const me = useMe();
+/**
+ * Signed in: ask the server who we are. A 403 means the email is not invited.
+ * Someone let in before gets the app at once, also offline; the answer is checked in the background.
+ */
+function AllowedOnly({ userId, email }: { userId: string; email: string }) {
+  const me = useMe(userId);
+  const refused = me.error instanceof ApiError && me.error.status === 403;
+  useEffect(() => {
+    if (refused) forgetMe(userId);
+    else if (me.data?.id === userId) saveMe(me.data);
+  }, [refused, me.data, userId]);
+
+  if (refused) return <NoAccess email={email} />;
   if (me.data) {
     return (
       <RatingsProvider userId={me.data.id}>
         <ConfirmProvider>
-          <QuickProvider>
+          <QuickProvider userId={me.data.id}>
             <EditSheetProvider>
               <AppShell>
                 <Outlet />
@@ -60,9 +71,6 @@ function AllowedOnly({ email }: { email: string }) {
         </ConfirmProvider>
       </RatingsProvider>
     );
-  }
-  if (me.error instanceof ApiError && me.error.status === 403) {
-    return <NoAccess email={email} />;
   }
   if (me.error && !(me.error instanceof ApiError && me.error.status === 401)) {
     return (

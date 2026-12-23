@@ -13,7 +13,7 @@ if ("caches" in window) void caches.delete("lexivocab-v6");
 const queryClient = new QueryClient({
   defaultOptions: {
     // Offline requests should fail (and show the error) instead of waiting for the network.
-    queries: { networkMode: "always", retry: false, refetchOnWindowFocus: false },
+    queries: { networkMode: "always", retry: false, refetchOnWindowFocus: false, refetchOnReconnect: true },
     mutations: { networkMode: "always" },
   },
 });
