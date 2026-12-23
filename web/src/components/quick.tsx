@@ -7,6 +7,7 @@ import type { Word } from "../api/types";
 import { changeWord, settleAdd, submitAdd } from "../lib/adds";
 import type { Add, AddOutcome } from "../lib/adds";
 import { FALLBACK_TOPIC } from "../lib/words";
+import { useConfirm } from "./confirm";
 
 interface QuickContextValue {
   text: string;
@@ -32,6 +33,7 @@ export function QuickProvider({ children }: { children: ReactNode }) {
   // One word at a time: each translation sees the topics the previous one created.
   const queue = useRef(Promise.resolve());
   const invalidate = useInvalidateWords();
+  const confirm = useConfirm();
 
   const setText = useCallback((value: string) => {
     textRef.current = value;
@@ -86,8 +88,8 @@ export function QuickProvider({ children }: { children: ReactNode }) {
   async function remove(target: Add) {
     if (!("word" in target)) return;
     const { word, status } = target;
-    const progress = status === "exists" ? " Прогрес повторення теж зникне." : "";
-    if (!confirm(`Видалити «${word.word}»?${progress}`)) return;
+    const text = status === "exists" ? "Прогрес повторення теж зникне." : undefined;
+    if (!(await confirm({ title: `Видалити «${word.word}»?`, text, action: "Видалити" }))) return;
     try {
       await deleteWord(word.id);
     } catch (err) {

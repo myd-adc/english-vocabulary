@@ -1,0 +1,15 @@
+.wrap { position: relative; display: inline-flex; }
+.button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; border: none; background: none;
+  font-size: 0.9375rem; font-weight: 600; color: var(--text-2); cursor: pointer;
+}
+.button:active, .button[aria-expanded="true"] { color: var(--text); }
+.backdrop { position: fixed; inset: 0; z-index: 45; }
+.wrap .menu { top: 100%; z-index: 46; }
+.wrap .left { right: auto; left: -0.5rem; }
+.wrap .item { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.item[aria-checked="true"] { font-weight: 700; }
+
+@media (min-width: 900px) {
+  .button:hover { color: var(--text); }
+}

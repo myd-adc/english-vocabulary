@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { ALREADY_REGISTERED, authErrorMessage } from "../lib/auth";
+import { emailProblem, passwordProblem } from "../lib/credentials";
 import { supabase } from "../lib/supabase";
 import { Button } from "../components/Button";
 import { LinkButton } from "../components/LinkButton";
@@ -66,8 +67,10 @@ export function AuthScreen() {
     e.preventDefault();
     setError("");
     setInfo("");
-    setBusy(true);
     const address = email.trim();
+    const problem = emailProblem(address) || (mode === "forgot" ? "" : passwordProblem(password, mode === "signup"));
+    if (problem) return setError(problem);
+    setBusy(true);
     // Come back to the same page (it may be /connect?request=...), signed in.
     const back = window.location.href;
     try {
@@ -132,7 +135,7 @@ export function AuthScreen() {
           />
         </>
       )}
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <TextInput
           type="email"
           className={styles.input}
@@ -140,7 +143,6 @@ export function AuthScreen() {
           aria-label="Email"
           autoComplete="email"
           inputMode="email"
-          required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
@@ -151,8 +153,6 @@ export function AuthScreen() {
             placeholder="Пароль"
             aria-label="Пароль"
             autoComplete={mode === "signup" ? "new-password" : "current-password"}
-            minLength={mode === "signup" ? 6 : undefined}
-            required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
@@ -203,7 +203,9 @@ export function SetPassword({ onDone }: { onDone: () => void }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setError("");
+    const problem = passwordProblem(password, true);
+    setError(problem);
+    if (problem) return;
     setBusy(true);
     const { error: err } = await supabase.auth.updateUser({ password });
     setBusy(false);
@@ -213,15 +215,13 @@ export function SetPassword({ onDone }: { onDone: () => void }) {
 
   return (
     <AuthFrame title="Новий пароль" lead="Придумайте пароль, яким будете входити.">
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <TextInput
           type="password"
           className={styles.input}
           placeholder="Новий пароль"
           aria-label="Новий пароль"
           autoComplete="new-password"
-          minLength={6}
-          required
           autoFocus
           value={password}
           onChange={(e) => setPassword(e.target.value)}

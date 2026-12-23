@@ -18,6 +18,7 @@ const PATHS = {
     </>
   ),
   sort: <path d="M7.5 5v14M4 15.5 7.5 19l3.5-3.5M16.5 19V5M13 8.5 16.5 5 20 8.5" />,
+  check: <path d="M4.5 12.5l5 5L19.5 6.5" />,
   close: <path d="m6.5 6.5 11 11M17.5 6.5l-11 11" />,
   plus: <path d="M12 5v14M5 12h14" />,
   "chevron-right": <path d="M9.5 5.5 16 12l-6.5 6.5" />,

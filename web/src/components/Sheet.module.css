@@ -15,12 +15,13 @@
 .field label { font-size: var(--fs-1); font-weight: 600; color: var(--text-2); }
 .field input, .field textarea {
   width: 100%; min-height: 48px; padding: 0.65rem 0.875rem; border: 2px solid var(--line);
-  border-radius: var(--radius); background: var(--surface); font-size: var(--fs-2); font-weight: 500; resize: vertical;
+  border-radius: var(--radius); background: var(--surface); font-size: var(--fs-2); font-weight: 500; resize: none;
   outline: none; transition: border-color var(--ease);
 }
 .field input:focus, .field textarea:focus { border-color: var(--ink); }
 .field input::placeholder, .field textarea::placeholder { color: var(--text-3); opacity: 1; font-weight: 400; }
-.field textarea { min-height: 3.5rem; }
+/* Grows with its text instead of a drag handle */
+.field textarea { min-height: 4.25rem; max-height: 14rem; field-sizing: content; }
 .hint { color: var(--text-2); font-size: 0.875rem; margin: -0.25rem 0 0.5rem; }
 .error { color: var(--danger); font-size: 0.875rem; font-weight: 500; margin: 0.25rem 0 0.5rem; }
 .actions { display: flex; gap: 0.75rem; margin-top: 0.5rem; position: sticky; bottom: 0; background: var(--surface);
@@ -28,6 +29,7 @@
 .actions > * { flex: 1; }
 .cancel { background: transparent; border: 2px solid var(--ink); border-radius: var(--radius-lg); min-height: 52px; font-weight: 700; cursor: pointer; }
 .cancel:active { background: var(--fill); }
+.actions .danger { border-radius: var(--radius-lg); min-height: 52px; }
 
 /* Preview: the entry as it will appear, headword on its swipe with its gloss */
 .preview { display: flex; flex-direction: column; gap: 0.25rem; margin: -0.5rem 0 1.25rem; padding: 0.875rem 1rem;

@@ -1,0 +1,4 @@
+.search { position: relative; }
+.search .input { padding-right: 3rem; appearance: none; -webkit-appearance: none; }
+.input::-webkit-search-cancel-button { display: none; }
+.clear { position: absolute; top: 2px; right: 2px; color: var(--text-2); }

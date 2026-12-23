@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ApiError } from "../api/client";
 import { createWord, defineWord, deleteWord, quickAdd, updateWord } from "../api/endpoints";
@@ -9,9 +9,11 @@ import { wordChanges } from "../lib/wordChanges";
 import { FALLBACK_TOPIC } from "../lib/words";
 import { Button } from "./Button";
 import { LinkButton } from "./LinkButton";
+import { useConfirm } from "./confirm";
 import { Mark } from "./Mark";
 import { useQuick } from "./quick";
 import { Field, Sheet, SheetActions, SheetError, SheetTitle } from "./Sheet";
+import { TopicChips } from "./TopicChips";
 import styles from "./EditSheet.module.css";
 import sheetStyles from "./Sheet.module.css";
 
@@ -77,6 +79,7 @@ export function EditSheetProvider({ children }: { children: ReactNode }) {
   const refs = useRef<Partial<Record<FieldKey, HTMLInputElement | HTMLTextAreaElement | null>>>({});
   const errorRef = useRef<HTMLParagraphElement>(null);
   const invalidate = useInvalidateWords();
+  const confirm = useConfirm();
   const { wordChanged } = useQuick();
   const sections = useSections().data ?? [];
   const { lang: explainLang } = useExplainLang();
@@ -189,7 +192,9 @@ export function EditSheetProvider({ children }: { children: ReactNode }) {
   }
 
   async function remove() {
-    if (!editing || !confirm(`Видалити «${editing.word}»?`)) return;
+    if (!editing) return;
+    const text = "Прогрес повторення теж зникне.";
+    if (!(await confirm({ title: `Видалити «${editing.word}»?`, text, action: "Видалити" }))) return;
     try {
       await deleteWord(editing.id);
     } catch {
@@ -201,7 +206,10 @@ export function EditSheetProvider({ children }: { children: ReactNode }) {
     await invalidate();
   }
 
-  const topicOptions = useMemo(() => sections.map((s) => <option key={s.name} value={s.name} />), [sections]);
+  // Typing narrows the topics down; a complete name shows them all again, to switch.
+  const typed = values.section.trim().toLowerCase();
+  const names = sections.map((s) => s.name).filter((t) => t !== FALLBACK_TOPIC);
+  const topics = names.some((t) => t.toLowerCase() === typed) ? names : names.filter((t) => t.toLowerCase().includes(typed));
 
   const shown = FIELDS.filter(({ key }) => !isExplainField(key) || key === explainField);
   const extra = shown.filter(({ key }) => !MAIN_FIELDS.includes(key));
@@ -234,7 +242,6 @@ export function EditSheetProvider({ children }: { children: ReactNode }) {
             autoComplete="off"
             autoCapitalize={key === "word" ? "off" : undefined}
             placeholder={placeholder}
-            list={key === "section" ? "section-options" : undefined}
           />
         )}
         {key === explainField && editing && !values[explainField].trim() && (
@@ -242,7 +249,15 @@ export function EditSheetProvider({ children }: { children: ReactNode }) {
             {defining ? "Пояснюю…" : explainLang === "uk" ? "Пояснити українською" : "Пояснити англійською"}
           </Button>
         )}
-        {key === "section" && <datalist id="section-options">{topicOptions}</datalist>}
+        {key === "section" && topics.length > 0 && (
+          <TopicChips
+            className={styles.topics}
+            label="Наявні теми"
+            topics={topics}
+            value={values.section.trim()}
+            onPick={(section) => setValues((v) => ({ ...v, section }))}
+          />
+        )}
       </Field>
     );
   }

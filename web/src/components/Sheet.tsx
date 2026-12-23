@@ -11,12 +11,20 @@ interface SheetProps {
   titleId: string;
   /** Renders the dialog as a <form> (Enter submits). */
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
+  role?: "dialog" | "alertdialog";
   children: ReactNode;
 }
 
+/** Open sheets, the top one last: Escape closes only that one. */
+const openSheets: object[] = [];
+
 /** Bottom sheet on mobile, centred dialog on desktop. Stays mounted so it can animate in and out. */
-export function Sheet({ open, onClose, titleId, onSubmit, children }: SheetProps) {
+export function Sheet({ open, onClose, titleId, onSubmit, role = "dialog", children }: SheetProps) {
   const backdropRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
 
   // Keep the sheet inside the visible area when the on-screen keyboard opens.
   useEffect(() => {
@@ -38,16 +46,16 @@ export function Sheet({ open, onClose, titleId, onSubmit, children }: SheetProps
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && openSheets.at(-1) === closeRef) closeRef.current();
     };
+    openSheets.push(closeRef);
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+    return () => {
+      openSheets.splice(openSheets.indexOf(closeRef), 1);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
-  const closeRef = useRef(onClose);
-  useEffect(() => {
-    closeRef.current = onClose;
-  });
   useEffect(() => (open ? holdBack(() => closeRef.current()) : undefined), [open]);
 
   const content = (
@@ -68,11 +76,11 @@ export function Sheet({ open, onClose, titleId, onSubmit, children }: SheetProps
       }}
     >
       {onSubmit ? (
-        <form className={styles.sheet} role="dialog" aria-modal="true" aria-labelledby={titleId} onSubmit={onSubmit} noValidate>
+        <form className={styles.sheet} role={role} aria-modal="true" aria-labelledby={titleId} onSubmit={onSubmit} noValidate>
           {content}
         </form>
       ) : (
-        <div className={styles.sheet} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <div className={styles.sheet} role={role} aria-modal="true" aria-labelledby={titleId}>
           {content}
         </div>
       )}

@@ -5,6 +5,7 @@ import { ApiError } from "../api/client";
 import { useMe } from "../api/hooks";
 import { Button } from "../components/Button";
 import { Centered } from "../components/Centered";
+import { ConfirmProvider } from "../components/confirm";
 import { EditSheetProvider } from "../components/EditSheet";
 import { OfflineBanner } from "../components/OfflineBanner";
 import { QuickProvider } from "../components/quick";
@@ -48,13 +49,15 @@ function AllowedOnly({ email }: { email: string }) {
   if (me.data) {
     return (
       <RatingsProvider userId={me.data.id}>
-        <QuickProvider>
-          <EditSheetProvider>
-            <AppShell>
-              <Outlet />
-            </AppShell>
-          </EditSheetProvider>
-        </QuickProvider>
+        <ConfirmProvider>
+          <QuickProvider>
+            <EditSheetProvider>
+              <AppShell>
+                <Outlet />
+              </AppShell>
+            </EditSheetProvider>
+          </QuickProvider>
+        </ConfirmProvider>
       </RatingsProvider>
     );
   }

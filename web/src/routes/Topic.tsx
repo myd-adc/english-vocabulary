@@ -8,10 +8,10 @@ import { Header } from "../components/Header";
 import { Icon } from "../components/Icon";
 import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
+import { SearchInput } from "../components/SearchInput";
 import { RenameSheet } from "../components/RenameSheet";
 import { Skeleton } from "../components/Skeleton";
-import { SortSelect } from "../components/SortSelect";
-import { TextInput } from "../components/TextInput";
+import { SortMenu } from "../components/SortMenu";
 import { WordRow } from "../components/WordRow";
 import { pluralWords } from "../lib/plural";
 import { useSort } from "../lib/settings";
@@ -62,20 +62,12 @@ function Topic({ name }: { name: string }) {
             )}
           </div>
         )}
-        <TextInput
-          type="search"
-          autoFocus={fromSearch}
-          placeholder="Пошук"
-          aria-label="Пошук"
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div className={styles.search}>
+          <SearchInput autoFocus={fromSearch} value={search} onChange={setSearch} />
+        </div>
         <div className={styles.bar}>
           <p>{!isPending && words.length > 0 && pluralWords(words.length)}</p>
-          {words.length > 1 && <SortSelect value={sort} onChange={setSort} />}
+          {words.length > 1 && <SortMenu align="right" value={sort} onChange={setSort} />}
         </div>
         {data && words.length === 0 && (
           <Centered>

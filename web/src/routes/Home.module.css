@@ -4,22 +4,6 @@
 .note { color: var(--text-2); font-size: 0.9375rem; margin: 0.5rem 1.25rem 0; }
 .note[hidden] { display: none; }
 
-/* Topic chips: one scrolling row, no scrollbar */
-.chips {
-  display: flex; gap: 8px; padding: 8px 16px 12px; overflow-x: auto; scrollbar-width: none;
-  scroll-padding: 0 16px; overscroll-behavior-x: contain;
-}
-.chips::-webkit-scrollbar { display: none; }
-.chip {
-  flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 14px;
-  border: none; border-radius: 999px; background: var(--surface-2); color: var(--text);
-  font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background var(--ease);
-}
-.chip:active { background: var(--line); }
-.chip.on { background: var(--ink); color: var(--on-ink); }
-.dot { width: 8px; height: 8px; border-radius: 50%; }
-.chip.on .dot { box-shadow: 0 0 0 1.5px var(--on-ink); }
-
 .sort { padding: 0 1.25rem; }
 .list { display: flex; flex-direction: column; }
 .list[hidden] { display: none; }

@@ -14,11 +14,11 @@ import { Page } from "../components/Page";
 import { useQuick } from "../components/quick";
 import { QuickAdd } from "../components/QuickAdd";
 import { Skeleton } from "../components/Skeleton";
-import { SortSelect } from "../components/SortSelect";
+import { SortMenu } from "../components/SortMenu";
+import { Chip, TopicChips } from "../components/TopicChips";
 import { WordRow } from "../components/WordRow";
 import { cx } from "../lib/cx";
 import { isUkrainian } from "../lib/lookup";
-import { markerFor } from "../lib/marker";
 import { pluralWords } from "../lib/plural";
 import { useSort } from "../lib/settings";
 import { sortWords } from "../lib/sort";
@@ -90,27 +90,15 @@ export function Home() {
         </p>
         {!looking && loading && <Skeleton kind="chips" />}
         {!looking && !loading && sections.length > 0 && (
-          <div className={styles.chips} role="group" aria-label="Теми">
-            <button type="button" className={cx(styles.chip, topic === "" && styles.on)} aria-pressed={topic === ""} onClick={() => setTopic("")}>
+          <TopicChips label="Теми" topics={sections.map((t) => t.name)} value={topic} onPick={setTopic}>
+            <Chip on={topic === ""} onClick={() => setTopic("")}>
               Усі
-            </button>
-            {sections.map((s) => (
-              <button
-                key={s.name}
-                type="button"
-                className={cx(styles.chip, topic === s.name && styles.on)}
-                aria-pressed={topic === s.name}
-                onClick={() => setTopic(s.name)}
-              >
-                <span className={styles.dot} style={{ background: `var(--mk-${markerFor(s.name)})` }} aria-hidden="true" />
-                {s.name}
-              </button>
-            ))}
-          </div>
+            </Chip>
+          </TopicChips>
         )}
         {!looking && !loading && words.length > 1 && (
           <div className={styles.sort}>
-            <SortSelect value={sort} onChange={setSort} />
+            <SortMenu value={sort} onChange={setSort} />
           </div>
         )}
         <section className={cx(styles.list, !loading && styles.ready)} aria-label="Слова" aria-busy={loading} hidden={looking}>
